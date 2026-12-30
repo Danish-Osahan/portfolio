@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { projects, byId, type Project } from './data';
-import type { PlanetHandle } from './planet/scene';
+import type { WorldHandle, Label, ViewState } from './planet/scene';
 
 const EMAIL = 'danishcse091@gmail.com';
 const LINKEDIN = 'https://www.linkedin.com/in/danishosahan/';
@@ -30,6 +30,9 @@ function navigateFactory(go: (to: string) => void) {
     go(to);
   };
 }
+type Nav = ReturnType<typeof navigateFactory>;
+
+const HOME_TITLE = 'Danishpreet Singh · React Native & React developer';
 
 export default function App() {
   const { path, go } = useRoute();
@@ -39,315 +42,317 @@ export default function App() {
   useEffect(() => {
     if (project) {
       window.scrollTo(0, 0);
-      document.title = project.name + ' · Danishpreet Singh';
+      document.title = project.name + ' case study · Danishpreet Singh';
+      document.querySelector('meta[name=description]')?.setAttribute('content', project.name + ': ' + project.tagline);
+      document.querySelector('meta[property="og:description"]')?.setAttribute('content', project.name + ': ' + project.tagline);
     } else {
-      document.title = 'Danishpreet Singh · React Native & React developer';
+      document.title = HOME_TITLE;
       const hash = location.hash;
       if (hash) setTimeout(() => document.querySelector(hash)?.scrollIntoView(), 30);
     }
   }, [project, path]);
   return (
     <>
-      <Sky />
       {project ? <CaseStudy p={project} nav={nav} /> : <Home nav={nav} />}
       <Footer nav={nav} />
     </>
   );
 }
 
-/* ---------- sky: dusk -> night driven by coins and scroll ---------- */
-const skyState = { coins: 0, scroll: 0 };
-function Sky() {
-  useEffect(() => {
-    const onScroll = () => {
-      const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
-      skyState.scroll = Math.min(1, scrollY / max);
-      applySky();
-    };
-    addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
-    return () => removeEventListener('scroll', onScroll);
-  }, []);
-  return <div className="sky" aria-hidden="true"><div className="stars" /></div>;
-}
-let skyListeners: ((t: number) => void)[] = [];
-function applySky() {
-  const t = Math.max(skyState.coins / 7, skyState.scroll);
-  const st = document.documentElement.style;
-  const ss = (a: number, b: number, x: number) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-  st.setProperty('--t', t.toFixed(3));
-  st.setProperty('--a', ss(0, 0.45, t).toFixed(3));
-  st.setProperty('--b', ss(0.45, 0.62, t).toFixed(3));
-  st.setProperty('--c', ss(0.62, 1, t).toFixed(3));
-  st.setProperty('--ti', ss(0.47, 0.55, t).toFixed(3));
-  document.documentElement.dataset.night = t > 0.51 ? '1' : '0';
-  skyListeners.forEach((f) => f(t));
-}
+/* ---------- shared 3D stage (home) ---------- */
+type Section = { key: string; el: HTMLElement };
 
-/* ---------- home ---------- */
-function Home({ nav }: { nav: ReturnType<typeof navigateFactory> }) {
+function Home({ nav }: { nav: Nav }) {
   const [collected, setCollected] = useState<string[]>([]);
-  const [open, setOpen] = useState<string | null>(null);
-  const [playing, setPlaying] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const [started, setStarted] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [noGL, setNoGL] = useState(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const handle = useRef<PlanetHandle | null>(null);
-  const [labels, setLabels] = useState<Record<string, { x: number; y: number; visible: boolean }>>({});
-  const [contact, setContact] = useState(false);
+  const handle = useRef<WorldHandle | null>(null);
+  const [labels, setLabels] = useState<Record<string, Label>>({});
+  const [, setAnchors] = useState<Record<string, Label>>({});
+  const [expLocal, setExpLocal] = useState(0);
+  const [hover, setHover] = useState<string | null>(null);
   const reduced = useMemo(() => matchMedia('(prefers-reduced-motion: reduce)').matches, []);
-
-  useEffect(() => {
-    skyState.coins = collected.length;
-    applySky();
-    handle.current?.setCollected(collected);
-  }, [collected]);
-
-  useEffect(() => {
-    const f = (t: number) => handle.current?.setProgress(t);
-    skyListeners.push(f);
-    return () => { skyListeners = skyListeners.filter((x) => x !== f); };
-  }, []);
+  const sections = useRef<Section[]>([]);
+  const activeRef = useRef<string | null>(null);
+  const manualUntil = useRef(0);
+  const collectedRef = useRef<string[]>([]);
+  collectedRef.current = collected;
 
   const start = useCallback(async () => {
-    if (playing) return;
-    setPlaying(true);
+    if (handle.current) return;
+    setStarted(true);
     try {
       const test = document.createElement('canvas');
       if (!(test.getContext('webgl2') || test.getContext('webgl'))) throw new Error('no webgl');
       const mod = await import('./planet/scene');
-      if (!canvasRef.current) return;
-      handle.current = mod.createPlanet({
+      if (!canvasRef.current || handle.current) return;
+      handle.current = mod.createWorld({
         canvas: canvasRef.current,
         reduced,
         mobile: innerWidth < 760,
-        onPick: (id) => openProject(id),
+        onPick: (id) => openProject(id, true),
+        onHover: (id) => setHover(id),
         onReady: () => setLoaded(true),
         onLabels: (l) => setLabels(l),
+        onAnchors: (a) => setAnchors(a),
       });
-      handle.current.setCollected(collected);
+      handle.current.setCollected(collectedRef.current);
     } catch {
       setNoGL(true);
-      document.getElementById('work')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
     }
-  }, [playing, reduced, collected]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reduced]);
 
-  const openProject = useCallback((id: string) => {
-    setOpen(id);
+  const openProject = useCallback((id: string, scroll = false) => {
+    activeRef.current = id;
+    setActive(id);
+    setPanelOpen(true);
     setCollected((c) => (c.includes(id) ? c : [...c, id]));
-    handle.current?.focus(id);
-  }, []);
+    handle.current?.setActive(id);
+    if (scroll) {
+      const el = document.getElementById('p-' + id);
+      if (el) {
+        manualUntil.current = performance.now() + 1600;
+        const r = el.getBoundingClientRect();
+        scrollTo({ top: scrollY + r.top + r.height / 2 - innerHeight / 2, behavior: reduced ? 'auto' : 'smooth' });
+      }
+    }
+  }, [reduced]);
+
+  // load 3D after first interaction or idle
+  useEffect(() => {
+    let done = false;
+    const go = () => { if (done) return; done = true; start(); cleanup(); };
+    const cleanup = () => {
+      removeEventListener('pointerdown', go);
+      removeEventListener('wheel', go);
+      removeEventListener('touchstart', go);
+      removeEventListener('keydown', go);
+      removeEventListener('scroll', go);
+    };
+    addEventListener('pointerdown', go, { passive: true });
+    addEventListener('wheel', go, { passive: true });
+    addEventListener('touchstart', go, { passive: true });
+    addEventListener('keydown', go);
+    addEventListener('scroll', go, { passive: true });
+    const w = window as unknown as { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    let idle = 0;
+    const t = setTimeout(() => {
+      if (w.requestIdleCallback) idle = w.requestIdleCallback(go, { timeout: 2500 });
+      else go();
+    }, 1400);
+    return () => { cleanup(); clearTimeout(t); void idle; };
+  }, [start]);
+
+  useEffect(() => { handle.current?.setCollected(collected); }, [collected]);
+
+  // scroll -> view state
+  useEffect(() => {
+    const keys = ['hero', ...ORDER, 'experience', 'skills', 'about', 'contact'];
+    sections.current = keys.map((k) => ({ key: k, el: document.querySelector<HTMLElement>('[data-scene="' + k + '"]')! })).filter((s) => s.el);
+    let raf = 0;
+    const update = () => {
+      raf = 0;
+      const mid = scrollY + innerHeight / 2;
+      const ss = sections.current.map((s) => {
+        const r = s.el.getBoundingClientRect();
+        const top = r.top + scrollY;
+        return { key: s.key, top, bottom: top + r.height, centre: top + r.height / 2 };
+      });
+      if (!ss.length) return;
+      let i = 0;
+      for (let j = 0; j < ss.length; j++) if (mid >= ss[j].top) i = j;
+      const cur = ss[i];
+      const local = Math.min(1, Math.max(0, (mid - cur.top) / Math.max(1, cur.bottom - cur.top)));
+      // blend toward next section near the boundary (after 70% of the section)
+      let next = cur.key, blend = 0;
+      if (i < ss.length - 1 && local > 0.72) { next = ss[i + 1].key; blend = (local - 0.72) / 0.28 * 0.5; }
+      if (i > 0 && local < 0.28) { /* coming from previous: handled by previous section's blend */ }
+      // symmetric: if near start, blend from previous
+      let key = cur.key;
+      if (i > 0 && local < 0.28) { key = ss[i - 1].key; next = cur.key; blend = 0.5 + (local / 0.28) * 0.5; }
+      const v: ViewState = { key, local, next, blend };
+      handle.current?.setView(v);
+      document.documentElement.dataset.scene = cur.key;
+      if (cur.key === 'experience') setExpLocal((prev) => (Math.abs(prev - local) > 0.01 ? local : prev));
+      // active project from scroll
+      if (performance.now() > manualUntil.current) {
+        const pid = ORDER.includes(cur.key) ? cur.key : null;
+        if (pid !== activeRef.current) {
+          activeRef.current = pid;
+          setActive(pid);
+          setPanelOpen(!!pid);
+          handle.current?.setActive(pid);
+          if (pid) setCollected((c) => (c.includes(pid) ? c : [...c, pid]));
+        }
+      }
+      const bar = document.getElementById('progress');
+      if (bar) bar.style.transform = 'scaleX(' + Math.min(1, scrollY / Math.max(1, document.documentElement.scrollHeight - innerHeight)) + ')';
+    };
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(update); };
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    update();
+    return () => { removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll); if (raf) cancelAnimationFrame(raf); };
+  }, [loaded]);
 
   useEffect(() => {
-    if (collected.length === 7 && !open) setContact(true);
-  }, [collected, open]);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { setOpen(null); setContact(false); } };
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPanelOpen(false); };
     addEventListener('keydown', onKey);
     return () => removeEventListener('keydown', onKey);
   }, []);
 
-  const skip = (e: React.MouseEvent) => {
+  const spin = () => {
+    if (!handle.current) { start(); return; }
+    handle.current.spin();
+  };
+  const to = (sel: string) => (e: React.MouseEvent) => {
     e.preventDefault();
-    document.getElementById('work')?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
+    document.querySelector(sel)?.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth' });
   };
 
-  const p = byId(open ?? '');
+  const p = active ? byId(active) : undefined;
+  const scene = typeof document !== 'undefined' ? '' : '';
+  void scene;
 
   return (
-    <main>
-      <section className={'hero' + (playing ? ' is-playing' : '')} id="top">
-        <header className="topbar">
-          <a className="brand" href="#top" onClick={(e) => { e.preventDefault(); scrollTo({ top: 0, behavior: reduced ? 'auto' : 'smooth' }); }}><s />Pocket Planet</a>
-          <nav className="topnav" aria-label="Sections">
-            <a href="#work" onClick={skip}>Work</a>
-            <a href="#experience">Experience</a>
-            <a href="#about">About</a>
-            <a href="#contact">Contact</a>
-          </nav>
-          <div className="coins" aria-live="polite"><i />{collected.length} / 7 coins</div>
-        </header>
+    <>
+      <div className="space-bg" aria-hidden="true" />
+      <div className={'stage' + (loaded ? ' loaded' : '')} aria-hidden="true">
+        <picture className="poster">
+          <source media="(max-width: 759px)" srcSet="/img/poster-mobile.webp" />
+          <img src="/img/poster-desktop.webp" alt="" width={1440} height={900} fetchPriority="high" />
+        </picture>
+        <canvas ref={canvasRef} className={'gl' + (loaded ? ' show' : '')} />
+      </div>
+      <div className="progress" aria-hidden="true"><i id="progress" /></div>
 
-        <div className="hero-copy">
-          <h1>Danishpreet<br /><em>Singh</em></h1>
-          <p className="role">React Native &amp; React developer</p>
-          <p className="sub">Seven projects on one small planet. Spin it, visit each landmark and collect its coin.</p>
-          <div className="cta">
-            <button className="btn play" onClick={start} disabled={playing && !loaded}>{playing ? (loaded ? 'Spin the planet' : 'Loading the planet…') : 'Play'}</button>
-            <a className="btn skip" href="#work" onClick={skip}>Skip to the portfolio <span aria-hidden="true">↗</span></a>
+      <header className="topbar">
+        <a className="brand" href="#top" onClick={to('#top')}><s />Pocket Planet <span>· Portfolio</span></a>
+        <nav className="topnav" aria-label="Sections">
+          <a href="#work" onClick={to('#work')}>Work</a>
+          <a href="#experience" onClick={to('#experience')}>Experience</a>
+          <a href="#skills" onClick={to('#skills')}>Skills</a>
+          <a href="#about" onClick={to('#about')}>About</a>
+          <a href="#contact" onClick={to('#contact')}>Contact</a>
+        </nav>
+        <div className="coins" aria-live="polite"><i />{collected.length} / 7 coins</div>
+      </header>
+
+      {/* landmark labels over the hero */}
+      <div className="labels" aria-hidden={false}>
+        {loaded && ORDER.map((id) => {
+          const l = labels[id];
+          const pr = byId(id)!;
+          if (!l || !l.visible) return null;
+          return (
+            <button key={id} className={'lbl' + (collected.includes(id) ? ' got' : '') + (hover === id ? ' hot' : '')} style={{ left: l.x, top: l.y }} onClick={() => openProject(id, true)}>
+              <b>{pr.num}</b>{pr.name}
+            </button>
+          );
+        })}
+      </div>
+
+      <main>
+        <section className="hero" id="top" data-scene="hero">
+          <div className="hero-copy">
+            <p className="eyebrow"><i />Open to React Native &amp; React roles</p>
+            <h1>Danishpreet<br /><em>Singh</em></h1>
+            <p className="role">React Native &amp; React developer</p>
+            <p className="sub">Seven projects on one small planet, lit by the coins you collect. Spin it, visit a landmark and see what I built.</p>
+            <div className="cta">
+              <button className="btn play" onClick={spin}>{started && !loaded ? 'Loading the planet…' : 'Spin the planet'} <span aria-hidden="true">↻</span></button>
+              <a className="btn ghost" href="#work" onClick={to('#work')}>Skip to the work <span aria-hidden="true">↗</span></a>
+            </div>
           </div>
-        </div>
+          <p className="hint">Drag or swipe to spin · hover a landmark to lift it · tap to open it</p>
+          {noGL && <p className="hint">3D isn’t available in this browser, so here is the portfolio below.</p>}
+        </section>
 
-        <div className="stage" aria-hidden={!playing}>
-          <picture className={'poster' + (loaded ? ' hide' : '')}>
-            <source media="(max-width: 759px)" srcSet="/img/poster-mobile.webp" />
-            <img src="/img/poster-desktop.webp" alt="" width={1440} height={900} fetchPriority="high" />
-          </picture>
-          <canvas ref={canvasRef} className={'gl' + (loaded ? ' show' : '')} />
-          {playing && loaded && ORDER.map((id) => {
-            const l = labels[id];
-            const pr = byId(id)!;
-            if (!l || !l.visible) return null;
-            return (
-              <button key={id} className={'lbl' + (collected.includes(id) ? ' got' : '')} style={{ left: l.x, top: l.y }} onClick={() => openProject(id)}>
-                <b>{pr.num}</b>{pr.name}
-              </button>
-            );
-          })}
-        </div>
-        <p className="hint">{playing ? 'Drag or swipe to spin · tap a landmark to open it' : 'Press Play to explore the planet in 3D'}</p>
-        {noGL && <p className="hint">3D isn’t available in this browser, so here is the portfolio below.</p>}
-      </section>
-
-      {p && <ProjectPanel p={p} onClose={() => setOpen(null)} nav={nav} collected={collected.length} />}
-      {contact && !p && <ContactPanel onClose={() => setContact(false)} />}
-
-      <Work nav={nav} />
-      <Experience />
-      <Skills />
-      <About />
-      <Contact />
-    </main>
-  );
-}
-
-function Shots({ p, big }: { p: Project; big?: boolean }) {
-  return (
-    <div className={'shots' + (big ? ' big' : '')}>
-      {p.shots.map((s) => (
-        <figure key={s.src} className={s.kind === 'phone' ? 'phone' : 'wide'}>
-          <img src={s.src} alt={s.alt} loading="lazy" decoding="async" />
-        </figure>
-      ))}
-    </div>
-  );
-}
-
-function ProjectPanel({ p, onClose, nav, collected }: { p: Project; onClose: () => void; nav: ReturnType<typeof navigateFactory>; collected: number }) {
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => { ref.current?.focus(); }, [p.id]);
-  return (
-    <div className="panel-wrap" role="dialog" aria-modal="true" aria-labelledby="panel-title">
-      <button className="scrim" aria-label="Close project" onClick={onClose} />
-      <div className="panel" ref={ref} tabIndex={-1}>
-        <div className="panel-head">
-          <span className="kicker">{p.num} · {p.kind}</span>
-          <button className="x" onClick={onClose} aria-label="Close">×</button>
-        </div>
-        <h2 id="panel-title">{p.name}</h2>
-        <p className="tagline">{p.tagline}</p>
-        <dl className="facts">
-          {p.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
-          {p.status && <div><dt>Status</dt><dd>{p.status}</dd></div>}
-          {p.credit && <div><dt>Credit</dt><dd>{p.credit}</dd></div>}
-        </dl>
-        <Shots p={p} />
-        <div className="panel-actions">
-          <a className="btn play" href={'/work/' + p.id} onClick={(e) => nav(e, '/work/' + p.id)}>Read the case study <span aria-hidden="true">↗</span></a>
-          {p.links.map((l) => <a key={l.href} className="btn skip" href={l.href} target="_blank" rel="noreferrer">{l.label}</a>)}
-        </div>
-        <p className="coin-note">{collected < 7 ? 'Coin collected. ' + (7 - collected) + ' to go until the beacons light up.' : 'All seven coins collected. The beacons are lit.'}</p>
-      </div>
-    </div>
-  );
-}
-
-function ContactPanel({ onClose }: { onClose: () => void }) {
-  return (
-    <div className="panel-wrap contact-pop" role="dialog" aria-modal="true" aria-labelledby="hello-title">
-      <button className="scrim" aria-label="Close" onClick={onClose} />
-      <div className="panel">
-        <div className="panel-head"><span className="kicker">All 7 beacons lit · night</span><button className="x" onClick={onClose} aria-label="Close">×</button></div>
-        <h2 id="hello-title">Say hello.</h2>
-        <p className="tagline">You found every project on the planet. Here is where to reach me.</p>
-        <div className="panel-actions">
-          <a className="btn play" href={CV} download>Download CV</a>
-          <a className="btn skip" href={'mailto:' + EMAIL}>Email</a>
-          <a className="btn skip" href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a>
-          <a className="btn skip" href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* reveal on scroll */
-function useReveal() {
-  useEffect(() => {
-    const els = document.querySelectorAll<HTMLElement>('[data-reveal]');
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { els.forEach((e) => e.classList.add('in')); return; }
-    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
-    els.forEach((e) => io.observe(e));
-    return () => io.disconnect();
-  }, []);
-}
-
-function Work({ nav }: { nav: ReturnType<typeof navigateFactory> }) {
-  useReveal();
-  return (
-    <section className="work" id="work">
-      <div className="sec-head" data-reveal>
-        <span className="kicker">Selected work</span>
-        <h2>Seven landmarks,<br /><em>seven projects.</em></h2>
-        <p>Each landmark on the planet is one project. Here they are up close, in the order I’d show them.</p>
-      </div>
-      {projects.map((p, i) => (
-        <div key={p.id}>
-          {p.group === 'lg' && i === 0 && (
-            <div className="lg-head" data-reveal><span>Built at Laurasia and Gondwana Consultancy</span></div>
-          )}
-          <article className={'proj' + (i % 2 ? ' flip' : '') + (p.group === 'lg' ? ' lg' : '')} id={'p-' + p.id} data-reveal>
-            <div className="proj-media"><Shots p={p} big /></div>
-            <div className="proj-text">
-              <img className="emblem" src={'/emblems/emblem-' + p.id + '.webp'} alt={p.landmark + ', the ' + p.name + ' landmark'} loading="lazy" />
-              <span className="kicker">{p.num} · {p.kind}</span>
-              <h3>{p.name}</h3>
-              <p className="tagline">{p.tagline}</p>
-              <p>{p.problem}</p>
-              <ul className="did">{p.did.slice(0, 3).map((d) => <li key={d}>{d}</li>)}</ul>
-              <ul className="stack">{p.stack.map((s) => <li key={s}>{s}</li>)}</ul>
-              <dl className="facts">
-                {p.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
-                {p.status && <div><dt>Status</dt><dd>{p.status}</dd></div>}
-                {p.credit && p.group !== 'lg' && <div><dt>Credit</dt><dd>{p.credit}</dd></div>}
-              </dl>
-              <div className="links">
-                <a className="btn play" href={'/work/' + p.id} onClick={(e) => nav(e, '/work/' + p.id)}>Read the case study <span aria-hidden="true">↗</span></a>
-                {p.links.map((l) => <a key={l.href} className="textlink" href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}
+        {projects.map((pr, i) => (
+          <section key={pr.id} className={'story' + (i % 2 ? ' alt' : '')} id={'p-' + pr.id} data-scene={pr.id}>
+            {i === 0 && <span id="work" className="work-anchor" />}
+            <div className="story-inner">
+              <div className="story-card">
+                <span className="eyebrow">{pr.num} · {pr.landmark} · {pr.kind}</span>
+                <h2>{pr.name}</h2>
+                <p className="tagline">{pr.tagline}</p>
+                {pr.credit && <p className="credit">{pr.credit}</p>}
+                <button className="btn ghost small" onClick={() => openProject(pr.id)}>Open project panel</button>
               </div>
             </div>
-          </article>
-        </div>
-      ))}
-    </section>
+          </section>
+        ))}
+
+        <Experience local={expLocal} />
+        <Skills />
+        <About />
+        <Contact />
+      </main>
+
+      {p && panelOpen && (
+        <ProjectPanel p={p} nav={nav} collected={collected.length} onClose={() => setPanelOpen(false)} />
+      )}
+    </>
+  );
+}
+
+function ProjectPanel({ p, nav, collected, onClose }: { p: Project; nav: Nav; collected: number; onClose: () => void }) {
+  return (
+    <aside className="panel" aria-labelledby={'panel-' + p.id}>
+      <div className="panel-head">
+        <span className="eyebrow">{p.num} · {p.landmark}</span>
+        <button className="x" onClick={onClose} aria-label="Close panel">×</button>
+      </div>
+      <h3 id={'panel-' + p.id}>{p.name}</h3>
+      <p className="pitch">{p.tagline}</p>
+      <ul className="tags">{p.tags.map((t) => <li key={t}>{t}</li>)}</ul>
+      {(p.credit || p.status) && <p className="credit">{[p.credit, p.status].filter(Boolean).join(' · ')}</p>}
+      <div className="panel-actions">
+        {p.links.map((l) => (
+          <a key={l.href} className={'btn small ' + (l.kind === 'github' ? 'ghost' : 'play')} href={l.href} target="_blank" rel="noreferrer">{l.label} <span aria-hidden="true">↗</span></a>
+        ))}
+        <a className="btn small ghost" href={'/work/' + p.id} onClick={(e) => nav(e, '/work/' + p.id)}>Case study <span aria-hidden="true">→</span></a>
+      </div>
+      <p className="coin-note"><i />{collected < 7 ? 'Coin collected · ' + collected + ' / 7 · each coin lights more of the city' : 'All seven coins collected · the city is fully lit'}</p>
+    </aside>
   );
 }
 
 const timeline = [
-  { when: 'Dec 2026', title: 'Lasting Impression Award', where: 'Laurasia and Gondwana Consultancy LLP', text: 'Received the company’s Lasting Impression Award.' },
-  { when: 'Aug 2024 – present', title: 'Software Engineer', where: 'Laurasia and Gondwana Consultancy LLP · Amritsar', text: 'Promoted from Software Trainee. Sole developer of ProfinWealth and Wysely, two React Native apps on Google Play.' },
-  { when: 'Jan 2024 – Jul 2024', title: 'Software Trainee', where: 'Laurasia and Gondwana Consultancy LLP · Amritsar', text: 'Started building production React Native apps and turning Figma designs into reusable components.' },
-  { when: 'Dec 2023 – Jan 2024', title: 'React Native Developer Intern', where: 'Ikior · Remote', text: 'Built and refined React Native screens from Figma for a fitness and self-care app.' },
-  { when: 'Jul 2023 – Nov 2023', title: 'Web Developer Intern', where: 'Scriptbox · Remote', text: 'Worked on the Tiffin Service website in React.' },
+  { id: 'scriptbox', when: 'Jul 2023 – Nov 2023', title: 'Web Developer Intern', where: 'Scriptbox', text: 'Worked on the frontend of Scriptbox’s tiffin service website in React.' },
+  { id: 'ikior', when: 'Dec 2023 – Jan 2024', title: 'React Native Developer Intern', where: 'Ikior', text: 'Worked on sleep-tracking logic using the phone’s motion sensors, and built React Native screens from Figma.' },
+  { id: 'trainee', when: 'Jan 2024 – Jul 2024', title: 'Software Trainee', where: 'Laurasia and Gondwana Consultancy LLP · Amritsar', text: 'Started building production React Native apps and turning Figma designs into reusable components.' },
+  { id: 'engineer', when: 'Aug 2024 – present', title: 'Software Engineer', where: 'Laurasia and Gondwana Consultancy LLP · Amritsar', text: 'Promoted from Software Trainee. Sole developer of ProfinWealth and Wysely, two React Native apps on Google Play.' },
+  { id: 'award', when: 'Dec 2026', title: 'Lasting Impression Award', where: 'Laurasia and Gondwana Consultancy LLP', text: 'Received the company’s Lasting Impression Award.' },
 ];
 
-function Experience() {
+function Experience({ local }: { local: number }) {
   return (
-    <section className="experience" id="experience">
-      <div className="sec-head" data-reveal>
-        <span className="kicker">Experience</span>
-        <h2>From trainee<br /><em>to engineer.</em></h2>
+    <section className="experience" id="experience" data-scene="experience">
+      <div className="exp-sticky">
+        <div className="sec-head">
+          <span className="eyebrow">Experience · one moon per role</span>
+          <h2>Since 2023,<br /><em>five orbits.</em></h2>
+          <p>From a React website internship to sole developer of two apps on Google Play. The rocket flies the route as you scroll.</p>
+        </div>
+        {timeline.map((t, i) => {
+          const cur = Math.round(Math.min(1, Math.max(0, (local - 0.04) / 0.92)) * (timeline.length - 1));
+          const style: React.CSSProperties = {};
+          return (
+            <article key={t.id} className={'moon-card m-' + t.id + (cur === i ? ' current' : '')} style={style}>
+              <span className="when">{t.when}</span>
+              <h3>{t.title}</h3>
+              <p className="where">{t.where}</p>
+              <p>{t.text}</p>
+            </article>
+          );
+        })}
       </div>
-      <ol className="timeline">
-        {timeline.map((t) => (
-          <li key={t.when + t.title} data-reveal>
-            <span className="when">{t.when}</span>
-            <div><h3>{t.title}</h3><p className="where">{t.where}</p><p>{t.text}</p></div>
-          </li>
-        ))}
-      </ol>
-      <p className="freelance" data-reveal><b>2025 · Freelance.</b> Built PropConsult, a real-estate website for a client, in React, Vite and Tailwind.</p>
     </section>
   );
 }
@@ -362,27 +367,30 @@ const skills: [string, string[]][] = [
 
 function Skills() {
   return (
-    <section className="skills" id="skills">
-      <div className="sec-head" data-reveal>
-        <span className="kicker">Skills</span>
-        <h2>What I build with.</h2>
+    <section className="skills" id="skills" data-scene="skills">
+      <div className="skills-inner">
+        <div className="sec-head">
+          <span className="eyebrow">Skills</span>
+          <h2>What I<br /><em>build with.</em></h2>
+          <p className="nudge-hint">Drag the floating shapes to nudge them.</p>
+        </div>
+        <dl className="skill-list">
+          {skills.map(([k, v]) => (
+            <div key={k}><dt>{k}</dt><dd>{v.map((s) => <span key={s}>{s}</span>)}</dd></div>
+          ))}
+        </dl>
       </div>
-      <dl className="skill-list">
-        {skills.map(([k, v]) => (
-          <div key={k} data-reveal><dt>{k}</dt><dd>{v.join(' · ')}</dd></div>
-        ))}
-      </dl>
     </section>
   );
 }
 
 function About() {
   return (
-    <section className="about" id="about">
-      <div className="sec-head" data-reveal><span className="kicker">About</span></div>
-      <div className="about-text" data-reveal>
+    <section className="about" id="about" data-scene="about">
+      <div className="about-text">
+        <span className="eyebrow">About</span>
         <p className="lead">I’m Danishpreet, a React Native and React developer from Amritsar.</p>
-        <p>For the last few years I’ve been the sole developer on production mobile apps, taking them from Figma files to the Play Store and App Store. Outside work I build things of my own: MedSaver, which helps people find cheaper generic medicines, and mobile games like Snack Jam and Prompt Injection, because I love making games.</p>
+        <p>Since 2023 I’ve worked on production mobile apps, and as sole developer I’ve taken them from Figma files to the Play Store and App Store. Outside work I build things of my own: MedSaver, which helps people find cheaper generic medicines, and mobile games like Snack Jam and Prompt Injection, because I love making games.</p>
         <p>This planet is one of those side projects too.</p>
       </div>
     </section>
@@ -391,62 +399,76 @@ function About() {
 
 function Contact() {
   return (
-    <section className="contact" id="contact">
-      <div data-reveal>
-        <span className="kicker">Contact</span>
-        <h2>Say hello.</h2>
+    <section className="contact" id="contact" data-scene="contact">
+      <div className="contact-inner">
+        <span className="eyebrow">Contact · the beacon</span>
+        <h2>Say <em>hello.</em></h2>
         <p>I’m open to React Native, React and mobile roles, remote or in India.</p>
         <div className="panel-actions">
           <a className="btn play" href={CV} download>Download CV</a>
-          <a className="btn skip" href={'mailto:' + EMAIL}>{EMAIL}</a>
-          <a className="btn skip" href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a>
-          <a className="btn skip" href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
+          <a className="btn ghost" href={'mailto:' + EMAIL}>Email</a>
+          <a className="btn ghost" href={LINKEDIN} target="_blank" rel="noreferrer">LinkedIn</a>
+          <a className="btn ghost" href={GITHUB} target="_blank" rel="noreferrer">GitHub</a>
         </div>
+        <a className="mail" href={'mailto:' + EMAIL}>{EMAIL}</a>
       </div>
     </section>
   );
 }
 
-function CaseStudy({ p, nav }: { p: Project; nav: ReturnType<typeof navigateFactory> }) {
-  useReveal();
+/* ---------- case study ---------- */
+function CaseStudy({ p, nav }: { p: Project; nav: Nav }) {
   const idx = projects.findIndex((x) => x.id === p.id);
   const next = projects[(idx + 1) % projects.length];
   return (
     <main className="case">
+      <div className="space-bg dim" aria-hidden="true" />
       <header className="topbar">
-        <a className="brand" href="/" onClick={(e) => nav(e, '/')}><s />Pocket Planet</a>
-        <a className="textlink" href={'/#p-' + p.id} onClick={(e) => nav(e, '/#p-' + p.id)}>← Back to Selected Work</a>
+        <a className="brand" href="/" onClick={(e) => nav(e, '/')}><s />Pocket Planet <span>· Portfolio</span></a>
+        <nav className="topnav" aria-label="Sections">
+          <a href="/#work" onClick={(e) => nav(e, '/#work')}>← All work</a>
+        </nav>
+        <a className="btn small ghost" href={'mailto:' + EMAIL}>Contact</a>
       </header>
-      <div className="case-hero" data-reveal>
-        <img className="emblem" src={'/emblems/emblem-' + p.id + '.webp'} alt="" />
-        <span className="kicker">{p.num} · {p.kind} · {p.landmark}</span>
+      <div className="case-hero">
+        <span className="eyebrow">{p.num} · {p.kind} · {p.landmark}</span>
         <h1>{p.name}</h1>
         <p className="tagline">{p.tagline}</p>
         {p.credit && <p className="credit">{p.credit}</p>}
+        <div className="panel-actions">
+          {p.links.map((l) => <a key={l.href} className={'btn small ' + (l.kind === 'github' ? 'ghost' : 'play')} href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}
+        </div>
       </div>
-      <div className="case-shots" data-reveal><Shots p={p} big /></div>
+      <div className={'case-shots' + (p.shots.every((s) => s.kind === 'phone') ? ' phones' : '')}>
+        {p.shots.map((s) => (
+          <figure key={s.src} className={'frame ' + s.kind}>
+            <img src={s.src} alt={s.alt} loading="lazy" decoding="async" />
+          </figure>
+        ))}
+      </div>
       <div className="case-grid">
-        <div data-reveal><h2>The problem</h2><p>{p.problem}</p></div>
-        <div data-reveal><h2>What I did</h2><ul className="did">{p.did.map((d) => <li key={d}>{d}</li>)}</ul></div>
-        <div data-reveal>
+        <div><h2>The problem</h2><p>{p.problem}</p></div>
+        <div><h2>What I built</h2><ul className="did">{p.did.map((d) => <li key={d}>{d}</li>)}</ul></div>
+        <div>
           <h2>Stack</h2><ul className="stack">{p.stack.map((s) => <li key={s}>{s}</li>)}</ul>
+          <h2>Results</h2>
           <dl className="facts">
             {p.facts.map((f) => <div key={f.label}><dt>{f.label}</dt><dd>{f.value}</dd></div>)}
             {p.status && <div><dt>Status</dt><dd>{p.status}</dd></div>}
+            {!p.facts.length && !p.status && <div><dt>Type</dt><dd>{p.kind}</dd></div>}
           </dl>
-          <div className="links">{p.links.map((l) => <a key={l.href} className="btn skip" href={l.href} target="_blank" rel="noreferrer">{l.label} ↗</a>)}</div>
         </div>
       </div>
-      <a className="next" href={'/work/' + next.id} onClick={(e) => nav(e, '/work/' + next.id)} data-reveal>
-        <span className="kicker">Next landmark · {next.num}</span>
+      <a className="next" href={'/work/' + next.id} onClick={(e) => nav(e, '/work/' + next.id)}>
+        <span className="eyebrow">Next case study · {next.num}</span>
         <strong>{next.name}</strong>
-        <img className="emblem" src={'/emblems/emblem-' + next.id + '.webp'} alt="" loading="lazy" />
+        <span className="next-tag">{next.tagline}</span>
       </a>
     </main>
   );
 }
 
-function Footer({ nav }: { nav: ReturnType<typeof navigateFactory> }) {
+function Footer({ nav }: { nav: Nav }) {
   return (
     <footer className="footer">
       <a href="/" onClick={(e) => nav(e, '/')}>Danishpreet Singh</a>

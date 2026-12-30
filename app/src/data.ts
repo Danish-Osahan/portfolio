@@ -1,5 +1,7 @@
 export type Shot = { src: string; alt: string; kind: 'phone' | 'wide' };
 
+export type Link = { label: string; href: string; kind: 'live' | 'store' | 'github' };
+
 export type Project = {
   id: string;
   num: string;
@@ -13,7 +15,8 @@ export type Project = {
   facts: { label: string; value: string }[];
   credit?: string;
   status?: string;
-  links: { label: string; href: string }[];
+  links: Link[];
+  tags: string[];
   shots: Shot[];
   group?: 'lg';
 };
@@ -34,7 +37,8 @@ export const projects: Project[] = [
     stack: ['React Native', 'TypeScript', 'Redux', 'Redux-saga', 'Redux-persist', 'REST APIs'],
     facts: [{ label: 'Downloads', value: '5,000+' }, { label: 'Role', value: 'Sole developer' }],
     credit: 'Built at Laurasia and Gondwana Consultancy',
-    links: [{ label: 'Google Play', href: 'https://play.google.com/store/apps/details?id=com.profinwealth' }],
+    links: [{ label: 'Play Store', href: 'https://play.google.com/store/apps/details?id=com.profinwealth', kind: 'store' }],
+    tags: ['React Native', 'TypeScript', 'Redux-saga', '5,000+ downloads'],
     shots: [
       { src: img('profin-30-phone'), alt: 'ProfinWealth screen', kind: 'phone' },
       { src: img('profin-60-phone'), alt: 'ProfinWealth screen', kind: 'phone' },
@@ -55,7 +59,8 @@ export const projects: Project[] = [
     stack: ['React Native', 'Expo', 'Expo Router', 'React Query', 'PostHog'],
     facts: [{ label: 'Downloads', value: '1,000+' }, { label: 'Role', value: 'Sole developer' }],
     credit: 'Built at Laurasia and Gondwana Consultancy',
-    links: [{ label: 'Google Play', href: 'https://play.google.com/store/apps/details?id=com.lngsupport.wysely' }],
+    links: [{ label: 'Play Store', href: 'https://play.google.com/store/apps/details?id=com.lngsupport.wysely', kind: 'store' }],
+    tags: ['React Native', 'Expo', 'React Query', '1,000+ downloads'],
     shots: [
       { src: img('wysely-30-phone'), alt: 'Wysely deals screen', kind: 'phone' },
       { src: img('wysely-42-phone'), alt: 'Wysely screen', kind: 'phone' },
@@ -75,7 +80,8 @@ export const projects: Project[] = [
     stack: ['React', 'TypeScript', 'Netlify'],
     facts: [{ label: 'Brands', value: '246,064' }, { label: 'Prices', value: 'median 72% lower' }],
     credit: 'Own product',
-    links: [{ label: 'medsaver.netlify.app', href: 'https://medsaver.netlify.app' }, { label: 'GitHub', href: 'https://github.com/Danish-Osahan/medsaver' }],
+    links: [{ label: 'Open live app', href: 'https://medsaver.netlify.app', kind: 'live' }, { label: 'GitHub', href: 'https://github.com/Danish-Osahan/medsaver', kind: 'github' }],
+    tags: ['React', 'TypeScript', '246,064 brands', 'median 72% lower'],
     shots: [
       { src: img('medsaver-home-1440'), alt: 'MedSaver home page', kind: 'wide' },
       { src: img('medsaver-telma-390'), alt: 'MedSaver comparison on a phone', kind: 'phone' },
@@ -94,7 +100,8 @@ export const projects: Project[] = [
     facts: [{ label: 'Levels', value: '2,000 generated' }],
     credit: 'Designed and directed; built with AI-assisted development',
     status: 'Finished, not yet published',
-    links: [{ label: 'GitHub', href: 'https://github.com/Danish-Osahan/snack-jam' }],
+    links: [{ label: 'GitHub', href: 'https://github.com/Danish-Osahan/snack-jam', kind: 'github' }],
+    tags: ['Unity', 'C#', 'Blender', '2,000 generated levels'],
     shots: [
       { src: img('snack-home'), alt: 'Snack Jam home screen', kind: 'phone' },
       { src: img('snack-play'), alt: 'Snack Jam gameplay', kind: 'phone' },
@@ -114,7 +121,8 @@ export const projects: Project[] = [
     facts: [],
     credit: 'Designed and directed; built with AI-assisted development',
     status: 'In development',
-    links: [{ label: 'GitHub', href: 'https://github.com/Danish-Osahan/prompt-injection' }],
+    links: [{ label: 'GitHub', href: 'https://github.com/Danish-Osahan/prompt-injection', kind: 'github' }],
+    tags: ['Phaser 4', 'TypeScript', 'Blender', 'Playwright'],
     shots: [
       { src: img('01-title-screen'), alt: 'Prompt Injection title screen', kind: 'wide' },
       { src: img('04-hub-mirror'), alt: 'Prompt Injection hub scene', kind: 'wide' },
@@ -132,7 +140,8 @@ export const projects: Project[] = [
     ],
     stack: ['SwiftUI', 'MVVM', 'Firebase', 'Rive'],
     facts: [],
-    links: [{ label: 'GitHub', href: 'https://github.com/Danish-Osahan/ios-threads-clone-swiftui' }],
+    links: [{ label: 'GitHub', href: 'https://github.com/Danish-Osahan/ios-threads-clone-swiftui', kind: 'github' }],
+    tags: ['SwiftUI', 'MVVM', 'Firebase', 'Rive'],
     shots: [
       { src: img('threads-12-phone'), alt: 'Threads Clone screen', kind: 'phone' },
       { src: img('threads-40-phone'), alt: 'Threads Clone screen', kind: 'phone' },
@@ -150,7 +159,8 @@ export const projects: Project[] = [
     ],
     stack: ['Next.js', 'React', 'TypeScript', 'Sanity', 'NextAuth', 'Tailwind CSS'],
     facts: [],
-    links: [{ label: 'Live site', href: 'https://y-combinator-three.vercel.app/' }, { label: 'GitHub', href: 'https://github.com/Danish-Osahan/y-combinator-platform' }],
+    links: [{ label: 'Open live app', href: 'https://y-combinator-three.vercel.app/', kind: 'live' }, { label: 'GitHub', href: 'https://github.com/Danish-Osahan/y-combinator-platform', kind: 'github' }],
+    tags: ['Next.js', 'Sanity', 'NextAuth', 'Tailwind CSS'],
     shots: [{ src: img('yc-3'), alt: 'YC Directory startup list', kind: 'wide' }],
   },
 ];
