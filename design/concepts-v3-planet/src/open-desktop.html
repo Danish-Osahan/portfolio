@@ -1,0 +1,71 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'Fred';src:url('file:///usr/share/fonts/truetype/sand-box/google/Fredoka/Fredoka-VariableFont_wdth,wght.ttf');font-weight:300 700}
+@font-face{font-family:'Plex';src:url('file:///usr/share/fonts/truetype/sand-box/google/IBM Plex Mono/IBMPlexMono-Regular.ttf')}
+@font-face{font-family:'PlexM';src:url('file:///usr/share/fonts/truetype/sand-box/google/IBM Plex Mono/IBMPlexMono-Medium.ttf')}
+*{box-sizing:border-box;margin:0;padding:0}
+body{position:relative;overflow:hidden;font-family:'Fred',sans-serif;color:#fff}
+.sky{position:absolute;inset:0;z-index:0}
+.day .sky{background:radial-gradient(120% 90% at 70% 20%, #8fc4f2 0%, #5b9be0 45%, #3f7fc9 100%)}
+.night .sky{background:radial-gradient(120% 90% at 70% 20%, #1b2550 0%, #0d1330 50%, #06081a 100%)}
+.render{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.lbl{position:absolute;z-index:3;transform:translate(-50%,-50%);font-family:'PlexM';font-size:12px;letter-spacing:.02em;background:rgba(255,255,255,.92);color:#1d2a3a;padding:4px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 0 rgba(20,40,70,.25)}
+.night .lbl{background:rgba(12,16,40,.85);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.lbl.on{background:#1f9d57;color:#fff}
+.coins{position:absolute;z-index:4;display:flex;align-items:center;gap:8px;font-family:'PlexM';background:rgba(255,255,255,.92);color:#1d2a3a;border-radius:999px;padding:7px 14px 7px 9px;box-shadow:0 3px 0 rgba(20,40,70,.25)}
+.coins i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%, #ffe28a, #f2b52a 60%, #c98a12);box-shadow:inset 0 0 0 2px rgba(255,255,255,.45)}
+.night .coins{background:rgba(12,16,40,.85);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;font-family:'Fred';font-weight:600;border-radius:999px;text-decoration:none}
+.play{background:#ffc93c;color:#2a2208;box-shadow:0 5px 0 #c98a12}
+.skip{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
+h1{font-weight:650;letter-spacing:-.02em;line-height:.92}
+.role{font-weight:500}
+.hint{font-family:'Plex';opacity:.9}
+
+.panel{position:absolute;z-index:5;background:#0b1410;color:#eaf5ee;border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.35), inset 0 0 0 1px rgba(120,230,160,.25)}
+.panel .k{font-family:'PlexM';font-size:12px;letter-spacing:.12em;color:#6ee7a0}
+.panel h2{font-weight:650;letter-spacing:-.02em}
+.panel p{line-height:1.45;color:#c9dccf}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-family:'Plex';font-size:13px}
+.facts dt{color:#8fb39c}.facts dd{color:#eaf5ee}
+.shots{display:flex;gap:12px;align-items:flex-end}
+.shots img{display:block;border-radius:10px;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.open{display:inline-flex;white-space:nowrap;background:#6ee7a0;color:#062012;font-weight:600;border-radius:999px;padding:11px 22px;font-size:16px}
+.close{position:absolute;right:16px;top:14px;font-family:'Plex';font-size:18px;color:#8fb39c}
+
+html,body{width:1440px;height:900px}
+.coins{right:48px;top:40px;font-size:18px}
+.brand{position:absolute;left:48px;top:48px;z-index:4}
+.brand h1{font-size:34px}.brand .role{font-size:15px;opacity:.9}
+.panel{left:48px;top:170px;width:520px;padding:30px 32px 32px}
+.panel h2{font-size:52px;margin-top:6px}
+.panel p{font-size:17px;margin-top:10px}
+.facts{margin-top:18px;font-size:14px}
+.shots{margin-top:22px}
+.tap{position:absolute;z-index:4;font-family:'PlexM';font-size:12px;background:#1f9d57;color:#fff;padding:5px 10px;border-radius:999px}
+</style></head><body class="day">
+<div class="sky"></div><img class="render" src="../renders/day-desktop-open.png">
+
+<div class="lbl" style="left:560px;top:118px">01 ProfinWealth</div>
+<div class="lbl" style="left:1245px;top:205px">02 Wysely</div>
+<div class="lbl on" style="left:1010px;top:318px">03 MedSaver</div>
+<div class="lbl" style="left:640px;top:690px">04 Snack Jam</div>
+<div class="lbl" style="left:1330px;top:560px">05 Prompt Injection</div>
+<div class="lbl" style="left:1010px;top:712px">06 Threads Clone</div>
+<div class="lbl" style="left:1015px;top:62px">07 YC Directory</div>
+<div class="brand"><h1>Danishpreet Singh</h1><div class="role">React Native &amp; React developer</div></div>
+<div class="coins"><i></i>0/7 coins</div>
+<div class="tap" style="left:905px;top:640px">tap · MedSaver pharmacy</div>
+<div class="panel"><span class="close">✕</span>
+  <div class="k">03 · OWN PRODUCT · LIVE</div>
+  <h2>MedSaver</h2>
+  <p>Compare Indian medicine brands by salt and see the Jan Aushadhi price for the same molecule.</p>
+  <dl class="facts">
+    <dt>Live at</dt><dd>medsaver.netlify.app</dd>
+    <dt>Brands</dt><dd>246,064</dd>
+    <dt>Prices</dt><dd>median 72% lower</dd>
+    <dt>Built with</dt><dd>React · TypeScript</dd>
+  </dl>
+  <div class="shots"><img src="../../concepts/assets/medsaver-home-1440.png" style="width:300px"><img src="../../concepts/assets/medsaver-telma-390.png" style="width:118px"></div>
+  <div style="margin-top:22px;display:flex;gap:14px;align-items:center"><a class="open">Open medsaver.netlify.app ↗</a><span style="font-family:'Plex';font-size:13px;color:#8fb39c">collect its coin</span></div>
+</div>
+</body></html>

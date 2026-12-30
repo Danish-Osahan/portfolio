@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Concept B: Under the Screen</title>
+<style>
+@font-face{font-family:'Bricolage';src:url('file:///usr/share/fonts/truetype/sand-box/google/Bricolage Grotesque/BricolageGrotesque-VariableFont_opsz,wdth,wght.ttf');font-weight:200 800}
+@font-face{font-family:'Plex';src:url('file:///usr/share/fonts/truetype/sand-box/google/IBM Plex Mono/IBMPlexMono-Regular.ttf')}
+@font-face{font-family:'PlexM';src:url('file:///usr/share/fonts/truetype/sand-box/google/IBM Plex Mono/IBMPlexMono-Medium.ttf')}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden}
+body{background:#070B09;color:#E9F2EC;font-family:'Bricolage',sans-serif;position:relative}
+body:before{content:'';position:absolute;inset:0;background-image:linear-gradient(rgba(107,255,142,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(107,255,142,.045) 1px,transparent 1px);background-size:40px 40px;mask-image:radial-gradient(70% 70% at 65% 50%,#000,transparent)}
+.top{position:absolute;top:0;left:0;right:0;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 48px;font-family:'Plex';font-size:13px;letter-spacing:.06em;border-bottom:1px solid rgba(255,255,255,.08);z-index:5}
+.top b{font-family:'PlexM';font-weight:500;color:#fff}
+.top nav{display:flex;gap:28px;color:#93AB9D}
+.top nav span.on{color:#6BFF8E}
+
+.left{position:absolute;left:48px;top:118px;width:470px;z-index:4}
+.k{font-family:'Plex';font-size:13px;letter-spacing:.16em;text-transform:uppercase;color:#D99A2B}
+h1{font-size:92px;line-height:.88;font-weight:800;letter-spacing:-.04em;margin-top:18px;font-variation-settings:'wdth' 80}
+h1 em{font-style:normal;color:#6BFF8E}
+.sub{margin-top:24px;font-size:21px;line-height:1.38;color:#B9C9BF;max-width:440px}
+.sub b{color:#fff;font-weight:700}
+
+.layers{margin-top:38px;border-top:1px solid rgba(255,255,255,.1)}
+.row{display:grid;grid-template-columns:34px 150px 1fr;gap:12px;align-items:baseline;padding:13px 0;border-bottom:1px solid rgba(255,255,255,.08)}
+.row .n{font-family:'Plex';font-size:13px;color:#6BFF8E}
+.row .t{font-size:19px;font-weight:700}
+.row .d{font-family:'Plex';font-size:12.5px;color:#93AB9D;line-height:1.4}
+.row.off .n,.row.off .t{color:#5E7268}
+.hint{margin-top:22px;font-family:'Plex';font-size:13px;color:#93AB9D}
+.hint b{color:#fff;font-weight:500}
+
+/* exploded stage */
+.stage{position:absolute;left:520px;top:40px;width:920px;height:860px;perspective:1800px;z-index:2}
+.rig{position:absolute;left:40%;top:70%;width:0;height:0;transform-style:preserve-3d;transform:scale(.9) rotateX(50deg) rotateZ(-14deg)}
+.layer{position:absolute;width:270px;height:650px;left:-135px;top:-325px;border-radius:40px;transform-style:preserve-3d}
+.shadow{position:absolute;left:-135px;top:-325px;width:270px;height:650px;border-radius:40px;background:rgba(0,0,0,.55);filter:blur(30px);transform:translateZ(-40px) translateX(60px) translateY(40px)}
+
+.screen{transform:translateZ(0);background:#000;overflow:hidden;box-shadow:0 0 0 7px #151a17, 0 0 0 9px #2a332d, 0 40px 60px rgba(0,0,0,.6)}
+.screen img{width:100%;height:100%;object-fit:cover;object-position:top;display:block}
+
+.comp{transform:translateZ(150px) translateY(-150px) translateX(70px);border:1px solid rgba(107,255,142,.55);background:rgba(13,21,17,.55)}
+.comp .b{position:absolute;border-radius:12px;border:1.5px solid rgba(107,255,142,.75);background:rgba(107,255,142,.07)}
+.comp .b.fill{background:rgba(107,255,142,.22)}
+.comp .b.amb{border-color:rgba(255,181,71,.8);background:rgba(255,181,71,.12)}
+.comp .lbl{position:absolute;font-family:'Plex';font-size:11px;color:#6BFF8E;letter-spacing:.04em;white-space:nowrap}
+
+.state{transform:translateZ(300px) translateY(-300px) translateX(140px);border:1px solid rgba(217,154,43,.6);background:rgba(13,21,17,.35)}
+.state svg{position:absolute;inset:0;width:100%;height:100%}
+
+.call{position:absolute;font-family:'Plex';font-size:13px;color:#E9F2EC;z-index:6;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.call i{display:none;height:1px;background:rgba(255,255,255,.35)}
+.call .tag{padding:5px 9px;border-radius:6px;border:1px solid rgba(255,255,255,.18);background:#0D1511}
+.call .tag small{color:#93AB9D;margin-left:8px}
+.foot{position:absolute;right:48px;bottom:28px;font-family:'Plex';font-size:12px;color:#93AB9D;z-index:6}
+
+.top{height:52px;padding:0 20px;font-size:11px}
+.top nav{display:none}
+.left{left:20px;top:72px;width:350px}
+.k{font-size:11px}
+h1{font-size:60px;margin-top:10px}
+.sub{font-size:16px;margin-top:14px;max-width:350px}
+.layers{display:none}
+.hint{display:none}
+.stage{left:-40px;top:300px;width:470px;height:560px}
+.rig{left:50%;top:66%;transform:scale(.5) rotateX(50deg) rotateZ(-14deg)}
+.call{font-size:11px;gap:6px}
+.call .tag{padding:3px 6px}
+.call .tag small{display:none}
+.foot{display:none}
+.mlist{position:absolute;left:20px;right:20px;bottom:18px;display:flex;gap:8px;z-index:6}
+.mlist span{flex:1;font-family:'Plex';font-size:10.5px;color:#93AB9D;border-top:2px solid rgba(107,255,142,.5);padding-top:6px}
+.mlist span b{display:block;color:#E9F2EC;font-weight:500;font-size:12px}
+</style></head>
+<body>
+<div class="top"><span><b>Danishpreet Singh</b> · React Native &amp; React developer</span><nav><span class="on">Work</span><span>Experience</span><span>About</span><span>Contact</span><span>CV ↓</span></nav></div>
+
+<div class="left">
+  <div class="k">Wysely · built at Laurasia and Gondwana Consultancy</div>
+  <h1>Under<br>the <em>screen.</em></h1>
+  <p class="sub">Most portfolios show you the screen. Scroll, and this one comes apart into the layers I actually build: <b>the screen, the components, and the state and navigation behind them.</b></p>
+  <div class="layers">
+    <div class="row"><span class="n">03</span><span class="t">State &amp; navigation</span><span class="d">Redux, Redux-saga, redux-persist, screen flows</span></div>
+    <div class="row"><span class="n">02</span><span class="t">Components</span><span class="d">Figma designs turned into reusable React Native UI</span></div>
+    <div class="row"><span class="n">01</span><span class="t">Screen</span><span class="d">Wysely, 1,000+ downloads on Google Play</span></div>
+  </div>
+  <div class="hint"><b>Scroll</b> to take it apart · <b>pick a project</b> to swap the phone</div>
+</div>
+
+<div class="stage">
+  <div class="rig">
+    <div class="shadow"></div>
+    <div class="layer screen"><img src="../assets/wysely-30.png" alt="Wysely home screen"></div>
+    <div class="layer comp">
+      <div class="b" style="left:18px;top:22px;width:34px;height:34px;border-radius:50%"></div>
+      <div class="b" style="left:64px;top:28px;width:150px;height:22px"></div>
+      <div class="b" style="left:236px;top:26px;width:44px;height:26px"></div>
+      <div class="b fill" style="left:18px;top:78px;width:264px;height:118px"></div>
+      <div class="b" style="left:18px;top:214px;width:264px;height:64px"></div>
+      <div class="b" style="left:18px;top:292px;width:264px;height:64px"></div>
+      <div class="b amb" style="left:18px;top:372px;width:126px;height:70px"></div>
+      <div class="b" style="left:156px;top:372px;width:126px;height:70px"></div>
+      <div class="b" style="left:18px;top:560px;width:264px;height:68px;border-radius:20px"></div>
+      <span class="lbl" style="left:26px;top:84px">&lt;AccountCard /&gt;</span>
+      <span class="lbl" style="left:26px;top:220px">&lt;DetailRow /&gt;</span>
+      <span class="lbl" style="left:26px;top:566px">&lt;TabBar /&gt;</span>
+    </div>
+    <div class="layer state">
+      <svg viewBox="0 0 300 650">
+        <g stroke="#D99A2B" stroke-width="2" fill="none" opacity=".9">
+          <path d="M150 70 V150"/><path d="M150 150 L70 230"/><path d="M150 150 L230 230"/>
+          <path d="M70 230 V360"/><path d="M230 230 V330"/><path d="M70 360 L150 450"/><path d="M230 330 L150 450"/><path d="M150 450 V560"/>
+        </g>
+        <g fill="#070B09" stroke="#F1E6CC" stroke-width="2">
+          <circle cx="150" cy="70" r="13"/><circle cx="150" cy="150" r="13"/>
+          <circle cx="70" cy="230" r="13"/><circle cx="230" cy="230" r="13"/>
+          <circle cx="70" cy="360" r="13"/><circle cx="230" cy="330" r="13"/>
+          <circle cx="150" cy="450" r="13"/><circle cx="150" cy="560" r="13"/>
+        </g>
+        <g font-family="IBM Plex Mono, monospace" font-size="11" fill="#D99A2B">
+          <text x="170" y="74">store</text><text x="170" y="154">saga</text>
+          <text x="20" y="214">accounts</text><text x="206" y="214">transfer</text>
+          <text x="170" y="454">persist</text>
+        </g>
+      </svg>
+    </div>
+  </div>
+</div>
+
+<div class="call" style="left:236px;top:372px"><i style="width:40px"></i><span class="tag">03 State &amp; navigation<small>Redux · saga</small></span></div>
+<div class="call" style="left:262px;top:520px"><i style="width:36px"></i><span class="tag">02 Components<small>React Native UI</small></span></div>
+<div class="call" style="left:222px;top:724px"><i style="width:36px"></i><span class="tag">01 Screen<small>Wysely</small></span></div>
+<div class="foot">Layer spacing follows scroll position</div>
+<div class="mlist"><span><b>01 Screen</b>Wysely</span><span><b>02 Components</b>React Native UI</span><span><b>03 State</b>Redux · saga</span></div>
+</body></html>

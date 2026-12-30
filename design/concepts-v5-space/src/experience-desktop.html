@@ -1,0 +1,79 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+
+@font-face{font-family:'Fraunces';src:url('file:///usr/share/fonts/truetype/sand-box/google/Fraunces/Fraunces-VariableFont_SOFT,WONK,opsz,wght.ttf');font-weight:100 900}
+@font-face{font-family:'Fraunces';src:url('file:///usr/share/fonts/truetype/sand-box/google/Fraunces/Fraunces-Italic-VariableFont_SOFT,WONK,opsz,wght.ttf');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Geist';src:url('file:///usr/share/fonts/truetype/sand-box/google/Geist/Geist-VariableFont_wght.ttf');font-weight:100 900}
+@font-face{font-family:'GeistMono';src:url('file:///usr/share/fonts/truetype/sand-box/google/Geist Mono/GeistMono-VariableFont_wght.ttf');font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+body{position:relative;overflow:hidden;font-family:'Geist',sans-serif;color:#ECEAF6;background:#060713}
+.bg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.ui{position:absolute;inset:0;z-index:3}
+.serif{font-family:'Fraunces',serif;font-variation-settings:'opsz' 144,'SOFT' 40,'wght' 380}
+.mono{font-family:'GeistMono',monospace}
+.gold{color:#F2C879}
+nav{position:absolute;display:flex;align-items:center;justify-content:space-between;z-index:4}
+.brand{display:flex;align-items:center;gap:12px;font-family:'GeistMono',monospace;text-transform:uppercase;letter-spacing:.24em;color:#C9C4E4;font-weight:500}
+.brand s{display:block;height:1px;text-decoration:none;background:linear-gradient(90deg,#F2C879,rgba(242,200,121,0))}
+.navlinks{display:flex;gap:34px;font-size:14.5px;color:#B9B5D6}
+.navlinks span.on{color:#F4F1FF}
+.coinpill{display:flex;align-items:center;gap:10px;border-radius:999px;border:1px solid rgba(242,200,121,.35);background:rgba(20,18,46,.55);backdrop-filter:blur(8px);color:#F6E7C2;font-variant-numeric:tabular-nums}
+.coin{display:inline-block;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF1C2,#F2C05A 45%,#C98A2A 100%);box-shadow:0 0 14px rgba(242,192,90,.75), inset 0 0 0 1.5px rgba(255,240,200,.6)}
+h1{font-family:'Fraunces',serif;font-variation-settings:'opsz' 144,'SOFT' 30,'wght' 360;letter-spacing:-.02em;line-height:.92;color:#F7F3EA}
+h1 em{font-style:italic;font-variation-settings:'opsz' 144,'SOFT' 60,'wght' 420;background:linear-gradient(100deg,#FFE3A3 0%,#F2C06A 45%,#E39A4A 100%);-webkit-background-clip:text;color:transparent}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;font-weight:600;white-space:nowrap}
+.btn.play{background:linear-gradient(180deg,#FFD98C,#E9AE4E);color:#2A1B08;box-shadow:0 0 0 1px rgba(255,230,170,.5),0 10px 30px rgba(233,174,78,.35),0 0 40px rgba(242,192,90,.25)}
+.btn.ghost{border:1px solid rgba(200,196,235,.28);color:#E6E3F5;background:rgba(22,20,52,.45)}
+.lbl{position:absolute;z-index:3;transform:translate(-50%,-100%);white-space:nowrap;display:inline-flex;align-items:center;gap:7px;border-radius:999px;font-weight:500;background:rgba(12,12,34,.72);border:1px solid rgba(242,200,121,.28);color:#F1EEF9;backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.lbl b{font-family:'GeistMono',monospace;font-weight:500;color:#F2C879;font-size:.85em}
+.lbl.hot{border-color:rgba(242,200,121,.9);box-shadow:0 0 0 4px rgba(242,200,121,.12),0 0 26px rgba(242,200,121,.45)}
+.lbl::after{content:'';position:absolute;left:50%;bottom:-7px;width:1px;height:7px;background:rgba(242,200,121,.6)}
+.eyebrow{font-family:'GeistMono',monospace;text-transform:uppercase;letter-spacing:.22em;color:#F2C879}
+
+html,body{width:1440px;height:900px}
+nav{left:64px;right:64px;top:34px}
+.brand{font-size:12px}.brand s{width:36px}
+.coinpill{font-size:14px;padding:8px 16px 8px 10px}.coin{width:19px;height:19px}
+.head{position:absolute;left:64px;top:112px;width:760px}
+.eyebrow{font-size:12px}
+.head h2{font-family:'Fraunces',serif;font-variation-settings:'opsz' 144,'SOFT' 30,'wght' 380;font-size:84px;line-height:.92;letter-spacing:-.025em;margin-top:14px;color:#F7F3EA}
+.head h2 em{font-style:italic;font-variation-settings:'opsz' 144,'SOFT' 60,'wght' 420;background:linear-gradient(100deg,#FFE3A3,#F2C06A 45%,#E39A4A);-webkit-background-clip:text;color:transparent}
+.head p{font-size:17px;line-height:1.55;color:#B4B0D2;margin-top:18px;max-width:440px}
+.card{position:absolute;z-index:3;width:230px}
+.card .when{font-family:'GeistMono',monospace;font-size:12px;letter-spacing:.12em;color:#F2C879;text-transform:uppercase}
+.card h3{font-family:'Fraunces',serif;font-variation-settings:'opsz' 72,'wght' 440;font-size:25px;line-height:1.05;color:#F7F3EA;margin-top:6px}
+.card .where{font-size:13.5px;color:#C9C5E2;margin-top:6px;line-height:1.4}
+.card{text-shadow:0 1px 10px rgba(4,5,16,.9),0 0 22px rgba(4,5,16,.8)}
+.card .txt{font-size:13px;color:#9692B8;margin-top:6px;line-height:1.45}
+.card.now h3{font-size:29px}
+.lead{position:absolute;width:1px;background:linear-gradient(rgba(242,200,121,.0),rgba(242,200,121,.7));z-index:2}
+.dot{position:absolute;width:7px;height:7px;border-radius:50%;background:#F2C879;box-shadow:0 0 12px #F2C879;z-index:2}
+.card.right{text-align:left}
+</style></head><body>
+<img class="bg" src="../renders/bg-experience-desktop.png">
+<nav>
+  <div class="brand"><s></s>Pocket Planet · Portfolio</div>
+  <div class="navlinks"><span>Work</span><span class="on">Experience</span><span>Skills</span><span>About</span><span>Contact</span></div>
+  <div class="coinpill"><i class="coin"></i>5 / 7 coins</div>
+</nav>
+<div class="head" style="width:560px">
+  <div class="eyebrow">Experience · one moon per role</div>
+  <h2>Three years,<br><em>five orbits</em></h2>
+  <p>From a React website internship to sole developer of two apps on Google Play. The rocket flies the route as you scroll.</p>
+</div>
+
+<div class="card" style="left:64px;top:760px;width:250px">
+  <div class="when">Jul – Nov 2023</div><h3>Web Developer Intern</h3><div class="where">Scriptbox · Remote</div><div class="txt">Worked on the Tiffin Service website in React.</div>
+</div>
+<div class="card" style="left:318px;top:712px;width:190px">
+  <div class="when">Dec 2023 – Jan 2024</div><h3>React Native Developer Intern</h3><div class="where">Ikior · Remote</div><div class="txt">Built and refined React Native screens from Figma for a fitness and self-care app.</div>
+</div>
+<div class="card" style="left:590px;top:300px;width:200px">
+  <div class="when">Jan – Jul 2024</div><h3>Software Trainee</h3><div class="where">Laurasia and Gondwana Consultancy LLP · Amritsar</div><div class="txt">Started building production React Native apps and turning Figma designs into reusable components.</div>
+</div>
+<div class="card now" style="left:800px;top:150px;width:330px">
+  <div class="when">Aug 2024 – present</div><h3>Software Engineer</h3><div class="where">Laurasia and Gondwana Consultancy LLP · Amritsar</div><div class="txt">Promoted from Software Trainee. Sole developer of ProfinWealth and Wysely, two React Native apps on Google Play.</div>
+</div>
+<div class="card" style="left:1130px;top:640px;width:250px">
+  <div class="when">Dec 2026</div><h3>Lasting Impression Award</h3><div class="where">Laurasia and Gondwana Consultancy LLP</div><div class="txt">Received the company’s Lasting Impression Award.</div>
+</div>
+</body></html>

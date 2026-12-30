@@ -1,0 +1,60 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'Fred';src:url('file:///usr/share/fonts/truetype/sand-box/google/Fredoka/Fredoka-VariableFont_wdth,wght.ttf');font-weight:300 700}
+@font-face{font-family:'Plex';src:url('file:///usr/share/fonts/truetype/sand-box/google/IBM Plex Mono/IBMPlexMono-Regular.ttf')}
+@font-face{font-family:'PlexM';src:url('file:///usr/share/fonts/truetype/sand-box/google/IBM Plex Mono/IBMPlexMono-Medium.ttf')}
+*{box-sizing:border-box;margin:0;padding:0}
+body{position:relative;overflow:hidden;font-family:'Fred',sans-serif;color:#fff}
+.sky{position:absolute;inset:0;z-index:0}
+.day .sky{background:radial-gradient(120% 90% at 70% 20%, #8fc4f2 0%, #5b9be0 45%, #3f7fc9 100%)}
+.night .sky{background:radial-gradient(120% 90% at 70% 20%, #1b2550 0%, #0d1330 50%, #06081a 100%)}
+.render{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.lbl{position:absolute;z-index:3;transform:translate(-50%,-50%);font-family:'PlexM';font-size:12px;letter-spacing:.02em;background:rgba(255,255,255,.92);color:#1d2a3a;padding:4px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 0 rgba(20,40,70,.25)}
+.night .lbl{background:rgba(12,16,40,.85);color:#fff;box-shadow:0 0 0 1px rgba(255,255,255,.25)}
+.lbl.on{background:#1f9d57;color:#fff}
+.coins{position:absolute;z-index:4;display:flex;align-items:center;gap:8px;font-family:'PlexM';background:rgba(255,255,255,.92);color:#1d2a3a;border-radius:999px;padding:7px 14px 7px 9px;box-shadow:0 3px 0 rgba(20,40,70,.25)}
+.coins i{width:22px;height:22px;border-radius:50%;background:radial-gradient(circle at 35% 35%, #ffe28a, #f2b52a 60%, #c98a12);box-shadow:inset 0 0 0 2px rgba(255,255,255,.45)}
+.night .coins{background:rgba(12,16,40,.85);color:#fff}
+.btn{display:inline-flex;align-items:center;justify-content:center;font-family:'Fred';font-weight:600;border-radius:999px;text-decoration:none}
+.play{background:#ffc93c;color:#2a2208;box-shadow:0 5px 0 #c98a12}
+.skip{background:rgba(255,255,255,.18);color:#fff;box-shadow:inset 0 0 0 2px rgba(255,255,255,.75)}
+h1{font-weight:650;letter-spacing:-.02em;line-height:.92}
+.role{font-weight:500}
+.hint{font-family:'Plex';opacity:.9}
+
+.card{position:absolute;z-index:5;background:rgba(8,11,30,.88);color:#fff;border-radius:22px;box-shadow:0 20px 60px rgba(0,0,0,.5), inset 0 0 0 1px rgba(255,255,255,.18)}
+.card .k{font-family:'PlexM';font-size:12px;letter-spacing:.12em;color:#ffd86b}
+.card h2{font-weight:650;letter-spacing:-.02em}
+.card p{color:#c9cfe6;line-height:1.45}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.links a{font-weight:600;border-radius:999px;padding:11px 20px;font-size:16px;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.5)}
+.links a.cv{background:#ffc93c;color:#2a2208;box-shadow:0 4px 0 #c98a12}
+.lit{font-family:'Plex';font-size:13px;color:#c9cfe6;margin-top:16px;line-height:1.7}
+
+html,body{width:1440px;height:900px}
+.coins{right:48px;top:40px;font-size:18px}
+.brand{position:absolute;left:48px;top:48px;z-index:4}
+.brand h1{font-size:34px}.brand .role{font-size:15px;opacity:.9}
+.card{left:48px;top:190px;width:500px;padding:32px 34px 34px}
+.card h2{font-size:54px;margin-top:6px}
+.card p{font-size:17px;margin-top:10px}
+.creds{display:flex;flex-direction:column;gap:3px;border-top:1px solid rgba(255,255,255,.15);padding-top:12px}.creds b{font-family:'PlexM';font-weight:500;color:#fff}
+</style></head><body class="night">
+<div class="sky"></div><img class="render" src="../renders/night-desktop.png">
+<div class="brand"><h1>Danishpreet Singh</h1><div class="role">React Native &amp; React developer</div></div>
+<div class="coins"><i></i>7/7 coins</div>
+<div class="card">
+  <div class="k">ALL 7 BEACONS LIT · NIGHT</div>
+  <h2>Say hello.</h2>
+  <p>You found every project on the planet. Here is where to reach me.</p>
+  <div class="links"><a class="cv">Download CV ↓</a><a>Email</a><a>LinkedIn</a><a>GitHub</a></div>
+  <div class="lit creds">
+  <div><b>01 ProfinWealth</b> · 5,000+ downloads · built at Laurasia and Gondwana Consultancy</div>
+  <div><b>02 Wysely</b> · 1,000+ downloads · built at Laurasia and Gondwana Consultancy</div>
+  <div><b>03 MedSaver</b> · own product · live at medsaver.netlify.app</div>
+  <div><b>04 Snack Jam</b> · Designed and directed; built with AI-assisted development</div>
+  <div><b>05 Prompt Injection</b> · in development · Designed and directed; built with AI-assisted development</div>
+  <div><b>06 Threads Clone</b> · SwiftUI · Firebase</div>
+  <div><b>07 YC Directory</b> · Next.js · TypeScript</div>
+  </div>
+</div>
+</body></html>

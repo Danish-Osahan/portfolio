@@ -1,0 +1,87 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:'Instr';src:url('file:///usr/share/fonts/truetype/sand-box/google/Instrument Serif/InstrumentSerif-Regular.ttf')}
+@font-face{font-family:'Instr';src:url('file:///usr/share/fonts/truetype/sand-box/google/Instrument Serif/InstrumentSerif-Italic.ttf');font-style:italic}
+@font-face{font-family:'Outfit';src:url('file:///usr/share/fonts/truetype/sand-box/google/Outfit/Outfit-VariableFont_wght.ttf');font-weight:100 900}
+@font-face{font-family:'Fraunces';src:url('file:///usr/share/fonts/truetype/sand-box/google/Fraunces/Fraunces-VariableFont_SOFT,WONK,opsz,wght.ttf');font-weight:100 900}
+@font-face{font-family:'Manrope';src:url('file:///usr/share/fonts/truetype/sand-box/google/Manrope/Manrope-VariableFont_wght.ttf');font-weight:200 800}
+*{box-sizing:border-box;margin:0;padding:0}
+body{position:relative;overflow:hidden}
+.sky{position:absolute;inset:0;z-index:0}
+.halo{position:absolute;z-index:0;border-radius:50%;transform:translate(-50%,-50%);pointer-events:none}
+.render{position:absolute;inset:0;width:100%;height:100%;z-index:1}
+.lbl{position:absolute;z-index:3;transform:translate(-50%,-50%);white-space:nowrap;display:inline-flex;align-items:center;gap:7px;border-radius:999px;font-weight:500}
+.lbl b{font-weight:600;font-variant-numeric:tabular-nums}
+.coins{position:absolute;z-index:4;display:flex;align-items:center;gap:9px;border-radius:999px;font-variant-numeric:tabular-nums}
+.coins i{display:block;border-radius:50%}
+.brand{position:absolute;z-index:4;display:flex;align-items:center;gap:10px;text-transform:uppercase}
+.brand s{display:block;height:1px;text-decoration:none}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:14px;text-decoration:none;font-weight:600}
+.role{font-weight:500}
+h1{font-weight:400;letter-spacing:-.015em;line-height:.9}
+.hint{letter-spacing:.02em}
+.p1{color:#4A2E26;font-family:'Outfit',sans-serif}
+.p1 .sky{background:radial-gradient(90% 80% at 72% 38%, #FBE0CC 0%, #F6CBB0 38%, #EFB392 72%, #E6A283 100%)}
+.p1 .halo{background:radial-gradient(circle, rgba(255,244,232,.85) 0%, rgba(255,236,220,.45) 42%, rgba(255,230,212,0) 70%)}
+.p1 h1{font-family:'Instr',serif;color:#43281F}
+.p1 h1 em{font-style:italic;color:#B9603F}
+.p1 .role{color:#6B4438}
+.p1 .sub{color:#7A5246}
+.p1 .brand{color:#8A5644;font-weight:600}
+.p1 .brand s{background:#C98A6E}
+.p1 .lbl{background:rgba(255,248,240,.9);color:#4A2E26;border:1px solid rgba(160,100,76,.22);box-shadow:0 1px 0 rgba(120,70,50,.08),0 6px 16px -8px rgba(110,60,40,.35)}
+.p1 .lbl b{color:#B9603F}
+.p1 .coins{background:rgba(255,248,240,.92);color:#4A2E26;border:1px solid rgba(160,100,76,.22);box-shadow:0 6px 18px -10px rgba(110,60,40,.4);font-weight:600}
+.p1 .coins i{background:radial-gradient(circle at 35% 30%, #FBE3A2, #E4B04E 62%, #B9852F);box-shadow:inset 0 0 0 1.5px rgba(255,250,235,.7)}
+.p1 .play{background:#C4643F;color:#FFF6EC;box-shadow:0 1px 0 #9E4B2C, 0 10px 22px -10px rgba(150,70,40,.7)}
+.p1 .skip{background:rgba(255,248,240,.55);color:#4A2E26;border:1.5px solid rgba(90,52,40,.55)}
+.p1 .hint{color:#8A5644}
+.p2{color:#F3E6D2;font-family:'Manrope',sans-serif}
+.p2 .sky{background:radial-gradient(90% 80% at 70% 40%, #16304A 0%, #0F2238 40%, #0A1729 75%, #07101E 100%)}
+.p2 .halo{background:radial-gradient(circle, rgba(64,150,146,.38) 0%, rgba(46,120,124,.18) 45%, rgba(30,90,100,0) 70%)}
+.p2 h1{font-family:'Fraunces',serif;font-weight:380;color:#F6EAD8;letter-spacing:-.02em}
+.p2 h1 em{font-style:italic;font-weight:340;color:#E9B85C}
+.p2 .role{color:#D8C7B0}
+.p2 .sub{color:#B7A894}
+.p2 .brand{color:#C9A86A;font-weight:600}
+.p2 .brand s{background:#8C7444}
+.p2 .lbl{background:rgba(10,22,36,.78);color:#F1E4D0;border:1px solid rgba(233,184,92,.32);box-shadow:0 6px 18px -8px rgba(0,0,0,.7)}
+.p2 .lbl b{color:#E9B85C}
+.p2 .coins{background:rgba(10,22,36,.8);color:#F6EAD8;border:1px solid rgba(233,184,92,.38);font-weight:600}
+.p2 .coins i{background:radial-gradient(circle at 35% 30%, #FFE3A0, #E9B85C 60%, #A87A2C);box-shadow:0 0 10px rgba(233,184,92,.55), inset 0 0 0 1.5px rgba(255,244,214,.6)}
+.p2 .play{background:#E9B85C;color:#1B1408;box-shadow:0 0 0 1px rgba(255,226,160,.5), 0 10px 28px -10px rgba(233,184,92,.6)}
+.p2 .skip{background:rgba(255,240,220,.04);color:#F3E6D2;border:1.5px solid rgba(243,230,210,.42)}
+.p2 .hint{color:#A8987F}
+
+html,body{width:1440px;height:900px}
+.halo{left:946px;top:440px;width:860px;height:860px}
+.brand{left:84px;top:52px;font-size:12.5px;letter-spacing:.22em}
+.brand s{width:34px}
+.coins{right:56px;top:42px;font-size:15px;padding:8px 16px 8px 10px}
+.coins i{width:20px;height:20px}
+.left{position:absolute;left:84px;top:262px;width:520px;z-index:4}
+h1{font-size:118px}
+.role{font-size:24px;margin-top:22px}
+.sub{font-size:17px;margin-top:12px;max-width:400px;line-height:1.5}
+.cta{display:flex;gap:12px;margin-top:38px}
+.btn{font-size:17px;padding:16px 28px;min-width:150px}
+.hint{position:absolute;left:84px;bottom:50px;font-size:13.5px;z-index:4}
+.lbl{font-size:13px;padding:6px 12px 6px 10px}
+</style></head><body class="p2">
+<div class="sky"></div><div class="halo"></div><img class="render" src="../renders/p2-desktop.png">
+<div class="lbl" style="left:690px;top:222px"><b>01</b>ProfinWealth</div>
+<div class="lbl" style="left:1240px;top:262px"><b>02</b>Wysely</div>
+<div class="lbl" style="left:946px;top:318px"><b>03</b>MedSaver</div>
+<div class="lbl" style="left:712px;top:486px"><b>04</b>Snack Jam</div>
+<div class="lbl" style="left:1212px;top:452px"><b>05</b>Prompt Injection</div>
+<div class="lbl" style="left:956px;top:612px"><b>06</b>Threads Clone</div>
+<div class="lbl" style="left:934px;top:138px"><b>07</b>YC Directory</div>
+<div class="brand"><s></s>Pocket Planet · Portfolio</div>
+<div class="coins"><i></i>0 / 7 coins</div>
+<div class="left">
+  <h1>Danishpreet<br><em>Singh</em></h1>
+  <div class="role">React Native &amp; React developer</div>
+  <p class="sub">Seven projects on one small planet. Spin it, visit each landmark and collect its coin.</p>
+  <div class="cta"><a class="btn play"><svg width="13" height="15" viewBox="0 0 13 15"><path d="M1.5 1.6c0-.8.9-1.3 1.6-.9l8.6 5.4c.7.4.7 1.4 0 1.8L3.1 13.3c-.7.4-1.6-.1-1.6-.9V1.6z" fill="currentColor"/></svg> Play</a><a class="btn skip">Skip to the portfolio <svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M4 12L12 4M6 4h6v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a></div>
+</div>
+<div class="hint">Drag to spin · tap a landmark to open it</div>
+</body></html>

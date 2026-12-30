@@ -1,0 +1,69 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+
+@font-face{font-family:'Fraunces';src:url('file:///usr/share/fonts/truetype/sand-box/google/Fraunces/Fraunces-VariableFont_SOFT,WONK,opsz,wght.ttf');font-weight:100 900}
+@font-face{font-family:'Fraunces';src:url('file:///usr/share/fonts/truetype/sand-box/google/Fraunces/Fraunces-Italic-VariableFont_SOFT,WONK,opsz,wght.ttf');font-weight:100 900;font-style:italic}
+@font-face{font-family:'Geist';src:url('file:///usr/share/fonts/truetype/sand-box/google/Geist/Geist-VariableFont_wght.ttf');font-weight:100 900}
+@font-face{font-family:'GeistMono';src:url('file:///usr/share/fonts/truetype/sand-box/google/Geist Mono/GeistMono-VariableFont_wght.ttf');font-weight:100 900}
+*{box-sizing:border-box;margin:0;padding:0}
+body{position:relative;overflow:hidden;font-family:'Geist',sans-serif;color:#ECEAF6;background:#060713}
+.bg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
+.ui{position:absolute;inset:0;z-index:3}
+.serif{font-family:'Fraunces',serif;font-variation-settings:'opsz' 144,'SOFT' 40,'wght' 380}
+.mono{font-family:'GeistMono',monospace}
+.gold{color:#F2C879}
+nav{position:absolute;display:flex;align-items:center;justify-content:space-between;z-index:4}
+.brand{display:flex;align-items:center;gap:12px;font-family:'GeistMono',monospace;text-transform:uppercase;letter-spacing:.24em;color:#C9C4E4;font-weight:500}
+.brand s{display:block;height:1px;text-decoration:none;background:linear-gradient(90deg,#F2C879,rgba(242,200,121,0))}
+.navlinks{display:flex;gap:34px;font-size:14.5px;color:#B9B5D6}
+.navlinks span.on{color:#F4F1FF}
+.coinpill{display:flex;align-items:center;gap:10px;border-radius:999px;border:1px solid rgba(242,200,121,.35);background:rgba(20,18,46,.55);backdrop-filter:blur(8px);color:#F6E7C2;font-variant-numeric:tabular-nums}
+.coin{display:inline-block;border-radius:50%;background:radial-gradient(circle at 35% 30%,#FFF1C2,#F2C05A 45%,#C98A2A 100%);box-shadow:0 0 14px rgba(242,192,90,.75), inset 0 0 0 1.5px rgba(255,240,200,.6)}
+h1{font-family:'Fraunces',serif;font-variation-settings:'opsz' 144,'SOFT' 30,'wght' 360;letter-spacing:-.02em;line-height:.92;color:#F7F3EA}
+h1 em{font-style:italic;font-variation-settings:'opsz' 144,'SOFT' 60,'wght' 420;background:linear-gradient(100deg,#FFE3A3 0%,#F2C06A 45%,#E39A4A 100%);-webkit-background-clip:text;color:transparent}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;border-radius:999px;font-weight:600;white-space:nowrap}
+.btn.play{background:linear-gradient(180deg,#FFD98C,#E9AE4E);color:#2A1B08;box-shadow:0 0 0 1px rgba(255,230,170,.5),0 10px 30px rgba(233,174,78,.35),0 0 40px rgba(242,192,90,.25)}
+.btn.ghost{border:1px solid rgba(200,196,235,.28);color:#E6E3F5;background:rgba(22,20,52,.45)}
+.lbl{position:absolute;z-index:3;transform:translate(-50%,-100%);white-space:nowrap;display:inline-flex;align-items:center;gap:7px;border-radius:999px;font-weight:500;background:rgba(12,12,34,.72);border:1px solid rgba(242,200,121,.28);color:#F1EEF9;backdrop-filter:blur(6px);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+.lbl b{font-family:'GeistMono',monospace;font-weight:500;color:#F2C879;font-size:.85em}
+.lbl.hot{border-color:rgba(242,200,121,.9);box-shadow:0 0 0 4px rgba(242,200,121,.12),0 0 26px rgba(242,200,121,.45)}
+.lbl::after{content:'';position:absolute;left:50%;bottom:-7px;width:1px;height:7px;background:rgba(242,200,121,.6)}
+.eyebrow{font-family:'GeistMono',monospace;text-transform:uppercase;letter-spacing:.22em;color:#F2C879}
+
+html,body{width:1440px;height:900px}
+nav{left:64px;right:64px;top:34px}
+.brand{font-size:12px}.brand s{width:36px}
+.coinpill{font-size:14px;padding:8px 16px 8px 10px}.coin{width:19px;height:19px}
+.rail{position:absolute;left:64px;top:150px;display:flex;flex-direction:column;gap:14px;font-family:'GeistMono',monospace;font-size:12px;color:#6F6B92}
+.rail span.on{color:#F2C879}
+.lm{position:absolute;left:64px;top:112px}
+.lm .eyebrow{font-size:11.5px}
+.lm h3{font-family:'Fraunces',serif;font-variation-settings:'opsz' 72,'wght' 420;font-size:30px;margin-top:8px;color:#F7F3EA}
+.lm p{font-size:14px;color:#A7A3C8;margin-top:6px;max-width:300px;line-height:1.5}
+.txt{position:absolute;left:790px;top:104px;width:600px}
+.eyebrow{font-size:12px}
+.txt h2{font-family:'Fraunces',serif;font-variation-settings:'opsz' 144,'SOFT' 30,'wght' 380;font-size:84px;line-height:.9;letter-spacing:-.025em;margin-top:12px;color:#F7F3EA}
+.txt h2 em{font-style:italic;font-variation-settings:'opsz' 144,'SOFT' 60,'wght' 420;background:linear-gradient(100deg,#FFE3A3,#F2C06A 45%,#E39A4A);-webkit-background-clip:text;color:transparent}
+.tag{font-size:18px;line-height:1.5;color:#C9C5E2;margin-top:18px;max-width:520px}
+.stats{display:flex;gap:44px;margin-top:22px}
+.stats div b{display:block;font-family:'Fraunces',serif;font-variation-settings:'opsz' 96,'wght' 420;font-size:44px;color:#F2C879;letter-spacing:-.01em;line-height:1}
+.stats div span{display:block;font-size:13px;color:#A7A3C8;margin-top:8px}
+.shade{position:absolute;right:0;top:0;width:760px;height:420px;background:radial-gradient(70% 80% at 80% 20%,rgba(6,7,19,.55),rgba(6,7,19,0) 75%);z-index:1}
+.links{display:flex;align-items:center;gap:12px;margin-top:24px}.links .btn{font-size:14px;padding:11px 18px}.stack{font-size:12px;color:#8E8AB0;margin-left:8px;letter-spacing:.06em}
+.stk b{font-family:'GeistMono',monospace!important;font-size:14px!important;color:#D9D5EE!important;font-weight:500;padding-top:14px}
+</style></head><body>
+<img class="bg" src="../renders/bg-medsaver-desktop.png">
+<div class="shade"></div>
+<nav>
+  <div class="brand"><s></s>Pocket Planet · Portfolio</div>
+  <div class="navlinks"><span class="on">Work</span><span>Experience</span><span>Skills</span><span>About</span><span>Contact</span></div>
+  <div class="coinpill"><i class="coin"></i>3 / 7 coins</div>
+</nav>
+<div class="rail"><span>01</span><span>02</span><span class="on">03</span><span>04</span><span>05</span><span>06</span><span>07</span></div>
+<div class="lm"><div class="eyebrow">Landmark · Pharmacy</div></div>
+<div class="txt">
+  <div class="eyebrow">03 · Selected work · Own product</div>
+  <h2>Med<em>Saver</em></h2>
+  <p class="tag">Compare Indian medicine brands by salt, and see the Jan Aushadhi price for the same molecule. Typo-tolerant search, plus a monthly savings calculator.</p>
+  <div class="stats"><div><b>246,064</b><span>Indian brands indexed</span></div><div><b>72%</b><span>median lower with Jan Aushadhi</span></div></div><div class="links"><a class="btn play">medsaver.netlify.app <svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M4 12L12 4M6 4h6v6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></a><a class="btn ghost">Read the case study</a></div>
+</div>
+</body></html>

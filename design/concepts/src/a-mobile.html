@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Concept A: Home Screen</title>
+<style>
+@font-face{font-family:'Bricolage';src:url('file:///usr/share/fonts/truetype/sand-box/google/Bricolage Grotesque/BricolageGrotesque-VariableFont_opsz,wdth,wght.ttf');font-weight:200 800}
+@font-face{font-family:'Plex';src:url('file:///usr/share/fonts/truetype/sand-box/google/IBM Plex Mono/IBMPlexMono-Regular.ttf');font-weight:400}
+@font-face{font-family:'Plex';src:url('file:///usr/share/fonts/truetype/sand-box/google/IBM Plex Mono/IBMPlexMono-Medium.ttf');font-weight:500}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:390px;height:844px;overflow:hidden}
+body{font-family:'Bricolage',sans-serif;color:#F4F1EA;position:relative;
+ background:
+  radial-gradient(90% 70% at 85% 110%, #C8321F 0%, rgba(200,50,31,0) 55%),
+  radial-gradient(70% 60% at 10% -10%, #F08A3C 0%, rgba(240,138,60,0) 60%),
+  linear-gradient(160deg,#E4622B 0%, #D9482A 45%, #B8322A 100%);
+}
+body:after{content:'';position:absolute;inset:0;pointer-events:none;opacity:.18;mix-blend-mode:overlay;
+ background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>")}
+
+/* status bar */
+.status{position:absolute;top:0;left:0;right:0;height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 34px;font-family:'Plex';font-size:14px;letter-spacing:.02em;z-index:5}
+.status .r{display:flex;gap:10px;align-items:center}
+.batt{width:26px;height:12px;border:1.5px solid #F4F1EA;border-radius:3px;position:relative;padding:1.5px}
+.batt i{display:block;height:100%;width:72%;background:#F4F1EA;border-radius:1px}
+.batt:after{content:'';position:absolute;right:-4px;top:3px;width:2px;height:5px;background:#F4F1EA;border-radius:0 1px 1px 0}
+
+/* name widget */
+.name{position:absolute;left:64px;top:92px;width:520px;z-index:3}
+.name .k{font-family:'Plex';font-size:14px;letter-spacing:.14em;text-transform:uppercase;opacity:.85}
+.name h1{font-size:118px;line-height:.86;font-weight:800;letter-spacing:-.045em;margin-top:14px;font-variation-settings:'wdth' 82}
+.name h1 span{display:block}
+.name p{margin-top:22px;font-size:24px;line-height:1.3;max-width:470px;font-weight:500}
+.name p b{font-weight:800}
+
+/* open app window: MedSaver */
+.win{position:absolute;left:64px;top:560px;width:520px;height:262px;border-radius:30px;overflow:hidden;background:#070B09;box-shadow:0 30px 60px -20px rgba(60,10,5,.55), inset 0 0 0 1px rgba(255,255,255,.12);z-index:3}
+.win img{position:absolute;right:0;top:0;height:100%;width:auto}
+.win .cap{position:absolute;left:24px;top:22px;width:250px}
+.win .cap .t{font-family:'Plex';font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#6BFF8E}
+.win .cap h2{font-size:34px;line-height:1;margin-top:8px;font-weight:800;letter-spacing:-.02em}
+.win .cap p{margin-top:10px;font-size:15px;line-height:1.35;color:#C9D6CD}
+.win .cap a{display:inline-block;margin-top:14px;font-family:'Plex';font-size:13px;color:#070B09;background:#6BFF8E;padding:7px 12px;border-radius:999px;text-decoration:none}
+
+/* app grid */
+.grid{position:absolute;right:64px;top:92px;width:720px;display:grid;grid-template-columns:repeat(4,1fr);gap:44px 26px;z-index:3}
+.app{display:flex;flex-direction:column;align-items:center;gap:10px;text-align:center}
+.icon{width:150px;height:150px;border-radius:36px;overflow:hidden;position:relative;background:#111;box-shadow:0 18px 34px -14px rgba(50,8,4,.6), inset 0 0 0 1px rgba(255,255,255,.18)}
+.icon img{width:100%;height:100%;object-fit:cover;object-position:top center;display:block}
+.icon.logo{display:flex;align-items:center;justify-content:center;font-weight:800;font-size:44px;letter-spacing:-.03em}
+.app .l{font-size:17px;font-weight:600;line-height:1.15;text-shadow:0 1px 2px rgba(60,10,5,.35)}
+.app .s{font-family:'Plex';font-size:11.5px;opacity:.85;margin-top:-4px;line-height:1.25}
+.badge{position:absolute;top:-8px;right:-8px;background:#1B1410;color:#F4F1EA;font-family:'Plex';font-size:11px;padding:4px 8px;border-radius:999px;border:1.5px solid rgba(255,255,255,.25)}
+
+/* folder */
+.folder{width:150px;height:150px;border-radius:36px;background:rgba(255,255,255,.22);backdrop-filter:blur(8px);display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:16px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25)}
+.folder div{border-radius:12px;overflow:hidden;background:#111}
+.folder img{width:100%;height:100%;object-fit:cover;object-position:top}
+
+/* dock */
+.dock{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);display:flex;gap:22px;padding:14px 22px;border-radius:34px;background:rgba(255,255,255,.20);backdrop-filter:blur(14px);box-shadow:inset 0 0 0 1px rgba(255,255,255,.28);z-index:4}
+.dock a{width:64px;height:64px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:#1B1410;color:#F4F1EA;text-decoration:none;font-family:'Plex';font-size:13px;font-weight:500}
+.dock a.mail{background:#F4F1EA;color:#1B1410}
+.dots{position:absolute;left:50%;bottom:128px;transform:translateX(-50%);display:flex;gap:8px;z-index:4}
+.dots i{width:8px;height:8px;border-radius:50%;background:rgba(255,255,255,.45)}
+.dots i.on{background:#fff;width:22px;border-radius:6px}
+.hint{position:absolute;right:64px;bottom:44px;font-family:'Plex';font-size:13px;opacity:.9;z-index:4}
+
+.status{height:40px;padding:0 22px;font-size:12px}
+.name{left:24px;top:64px;width:342px}
+.name .k{font-size:11px}
+.name h1{font-size:70px;margin-top:8px}
+.name p{font-size:17px;margin-top:12px;max-width:330px}
+.grid{right:auto;left:20px;top:318px;width:350px;grid-template-columns:repeat(4,1fr);gap:20px 8px}
+.icon,.folder{width:74px;height:74px;border-radius:18px}
+.folder{gap:5px;padding:8px;border-radius:18px}
+.folder div{border-radius:6px}
+.app .l{font-size:12px}
+.app .s{display:none}
+.badge{font-size:9px;padding:2px 5px;top:-6px;right:-6px}
+.win{left:20px;top:566px;width:350px;height:150px;border-radius:24px}
+.win .cap{left:18px;top:16px;width:190px}
+.win .cap h2{font-size:24px}
+.win .cap p{font-size:12px;margin-top:6px}
+.win .cap a{font-size:11px;margin-top:8px;padding:5px 9px}
+.dots{bottom:104px}
+.dock{bottom:18px;gap:16px;padding:10px 16px;border-radius:28px}
+.dock a{width:54px;height:54px;border-radius:15px;font-size:11px}
+.hint{display:none}
+</style></head>
+<body>
+<div class="status"><span>Amritsar</span><div class="r"><span>Danishpreet Singh</span><span class="batt"><i></i></span></div></div>
+
+<div class="name">
+  <div class="k">Portfolio · tap an app to open it</div>
+  <h1><span>Danishpreet</span><span>Singh</span></h1>
+  <p>React Native &amp; React developer. Every icon on this screen is an app, game or site I built. <b>Open one.</b></p>
+</div>
+
+<div class="win">
+  <img src="../assets/medsaver-telma-390.png" alt="MedSaver medicine page">
+  <div class="cap">
+    <div class="t">Open now · MedSaver</div>
+    <h2>Same salt,<br>different price.</h2>
+    <p>Type an Indian medicine brand and see its Jan Aushadhi price. 246,064 brands.</p>
+    <a href="#">medsaver.netlify.app ↗</a>
+  </div>
+</div>
+
+<div class="grid">
+  <div class="app"><div class="icon"><img src="../assets/profin-60.png" alt="ProfinWealth"></div><div class="l">ProfinWealth</div><div class="s">5,000+ downloads<br>built at L&amp;G Consultancy</div></div>
+  <div class="app"><div class="icon"><img src="../assets/wysely-30.png" alt="Wysely"></div><div class="l">Wysely</div><div class="s">1,000+ downloads<br>built at L&amp;G Consultancy</div></div>
+  <div class="app"><div class="icon"><img src="../assets/medsaver-telma-390.png" alt="MedSaver"></div><div class="l">MedSaver</div><div class="s">live web app<br>my own product</div></div>
+  <div class="app"><div class="icon"><img src="../assets/snack-play.png" alt="Snack Jam"></div><div class="l">Snack Jam</div><div class="s">game · finished,<br>not yet published</div></div>
+
+  <div class="app"><div class="icon" style="position:relative"><img src="../assets/06-boss-draft.png" alt="Prompt Injection"><span class="badge">in dev</span></div><div class="l">Prompt Injection</div><div class="s">game · in development</div></div>
+  <div class="app"><div class="icon"><img src="../assets/threads-12.png" alt="Threads clone"></div><div class="l">Threads Clone</div><div class="s">SwiftUI · Firebase</div></div>
+  <div class="app"><div class="icon"><img src="../assets/yc-3.png" alt="YC Directory" style="object-position:center"></div><div class="l">YC Directory</div><div class="s">Next.js · TypeScript</div></div>
+  <div class="app"><div class="folder"><div><img src="../assets/profin-30.png"></div><div><img src="../assets/wysely-42.png"></div><div><img src="../assets/snack-garage.png"></div><div><img src="../assets/04-hub-mirror.png"></div></div><div class="l">About me</div><div class="s">experience · CV</div></div>
+</div>
+
+<div class="dots"><i class="on"></i><i></i><i></i></div>
+<div class="dock">
+  <a href="#">GitHub</a><a href="#">LinkedIn</a><a href="#" class="mail">Email</a><a href="#">CV</a>
+</div>
+<div class="hint">swipe for page 2 →</div>
+</body></html>
