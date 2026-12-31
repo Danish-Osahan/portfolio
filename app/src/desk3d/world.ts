@@ -567,7 +567,7 @@ export function createWorld(o: WorldOpts): DeskWorld {
       if (lines.length > 14) lines = [...lines.slice(0, 13), lines[13].slice(0, 22) + '…'];
       y = bubble(lines, true, y, '#E8A15A', '#1a1206');
       g.fillStyle = '#8b8f97'; g.font = `400 22px ${F}`; g.textAlign = 'right';
-      g.fillText(dr.sent ? 'Sent from your mail app ✓✓' : (dr.name.trim() ? '— ' + dr.name.trim() : 'Draft'), W - 40, y + 28); g.textAlign = 'left';
+      g.fillText(dr.sent ? 'Delivered ✓✓' : (dr.name.trim() ? '— ' + dr.name.trim() : 'Draft'), W - 40, y + 28); g.textAlign = 'left';
     } else {
       // typing dots while the box is empty
       g.fillStyle = '#23262c'; g.beginPath(); g.roundRect(W - 36 - 130, y, 130, 70, 30); g.fill();

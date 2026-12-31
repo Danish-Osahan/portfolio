@@ -226,25 +226,53 @@ function useAmritsar() {
   return now;
 }
 
-/** Contact: write the message here and watch it land on the phone on the desk; sending hands it to your mail app. */
+/** Contact: write the message here and watch it land on the phone on the desk. It goes out through EmailJS;
+ *  without its keys, or if that fails, the same message opens in the visitor's mail app instead. */
+const EJS = { service: import.meta.env.VITE_EMAILJS_SERVICE_ID as string | undefined, template: import.meta.env.VITE_EMAILJS_TEMPLATE_ID as string | undefined, key: import.meta.env.VITE_EMAILJS_PUBLIC_KEY as string | undefined };
+const hasEJS = !!(EJS.service && EJS.template && EJS.key);
 function Contact({ draft }: { draft: (d: Draft) => void }) {
-  const [name, setName] = useState(''), [msg, setMsg] = useState(''), [sent, setSent] = useState(false), [copied, setCopied] = useState(false);
+  const [name, setName] = useState(''), [from, setFrom] = useState(''), [msg, setMsg] = useState(''), [copied, setCopied] = useState(false);
+  const [state, setState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
   const now = useAmritsar();
+  const sent = state === 'sent';
   useEffect(() => { draft({ name, text: msg, sent }); }, [name, msg, sent, draft]);
   useEffect(() => () => draft(null), [draft]);
+  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); if (state !== 'sending') setState('idle'); };
   const subject = name.trim() ? 'Hello from ' + name.trim() : 'Hello from your portfolio';
   const href = 'mailto:' + EMAIL + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(msg.trim() + (name.trim() ? '\n\n' + name.trim() : ''));
   const copy = () => { void navigator.clipboard?.writeText(EMAIL).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1800); }); };
+  const send = async () => {
+    sfx.unlock();
+    if (!hasEJS) { setState('sent'); location.href = href; return; }
+    setState('sending');
+    try {
+      const r = await fetch('https://api.emailjs.com/api/v1.0/email/send', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        // several names for the same fields, so the template can use whichever it was written with
+        body: JSON.stringify({ service_id: EJS.service, template_id: EJS.template, user_id: EJS.key, template_params: {
+          from_name: name.trim() || 'Someone', name: name.trim() || 'Someone', from_email: from.trim(), email: from.trim(), reply_to: from.trim(),
+          to_name: 'Danishpreet', message: msg.trim(), subject, title: subject } }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      setState('sent'); sfx.clink(); // the message stays, so the phone keeps showing what was sent
+    } catch { setState('failed'); }
+  };
+  const label = { idle: 'Send', sending: 'Sending…', sent: 'Sent ✓', failed: 'Try again' }[state];
   return (
     <div className="c-box">
-      <p className="c-sub">Hiring for React Native or React, or building something? Write it here. It shows up on the phone on my desk, then goes out from your own mail app.</p>
-      <form className="compose" onSubmit={(e) => { e.preventDefault(); if (!msg.trim()) { document.getElementById('c-msg')?.focus(); return; } setSent(true); sfx.unlock(); location.href = href; }}>
+      <p className="c-sub">Hiring for React Native or React, or building something? Write it here. It shows up on the phone on my desk, then lands in my inbox.</p>
+      <form className="compose" onSubmit={(e) => { e.preventDefault(); if (!msg.trim()) { document.getElementById('c-msg')?.focus(); return; } if (state !== 'sending') void send(); }}>
         <label className="c-to"><span>To</span><b>Danishpreet Singh</b></label>
-        <label><span>From</span><input value={name} onChange={(e) => { setName(e.target.value); setSent(false); }} placeholder="Your name" autoComplete="name" maxLength={60} /></label>
-        <textarea id="c-msg" value={msg} onChange={(e) => { setMsg(e.target.value); setSent(false); }} placeholder="What are you working on?" rows={matchMedia("(orientation: portrait)").matches ? 2 : 4} maxLength={1200} aria-label="Message" />
+        <label><span>From</span><input value={name} onChange={(e) => edit(setName)(e.target.value)} placeholder="Your name" autoComplete="name" maxLength={60} /></label>
+        {hasEJS && <label><span>Email</span><input type="email" required value={from} onChange={(e) => edit(setFrom)(e.target.value)} placeholder="you@company.com" autoComplete="email" maxLength={120} /></label>}
+        <textarea id="c-msg" value={msg} onChange={(e) => edit(setMsg)(e.target.value)} placeholder="What are you working on?" rows={matchMedia("(orientation: portrait)").matches ? 2 : 4} maxLength={1200} aria-label="Message" />
         <div className="c-row">
-          <button type="submit" className="primary" disabled={!msg.trim()}>{sent ? 'Sent to your mail app ✓' : 'Send'}</button>
-          <span className="c-hint">Opens your mail app with this filled in. Nothing is stored here.</span>
+          <button type="submit" className="primary" disabled={!msg.trim() || state === 'sending' || sent}>{label}</button>
+          <span className="c-hint" role="status">
+            {state === 'sent' && hasEJS ? 'Got it. I’ll reply to ' + (from.trim() || 'you') + '.'
+              : state === 'failed' ? <>Couldn’t send just now. <a href={href}>Open it in your mail app</a> instead.</>
+              : hasEJS ? 'Goes straight to my inbox.' : 'Opens your mail app with this filled in.'}
+          </span>
         </div>
       </form>
       <div className="c-links">
