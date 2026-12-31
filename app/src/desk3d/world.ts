@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
+import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import * as CANNON from 'cannon-es';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as sfx from '../desk/sound';
@@ -74,9 +75,28 @@ export function createWorld(o: WorldOpts): DeskWorld {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b0c0c);
   const pmrem = new THREE.PMREMGenerator(renderer);
-  const envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  let envTex = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = envTex;
   scene.environmentIntensity = 0.07;
+  // Realism pass: the reflections on the live props (phones, badges, metal, glass) come from a small photographic
+  // indoor HDRI instead of the synthetic room, so highlights and reflections have the shape and warmth of a real room.
+  // 256x128 Radiance, ~130 KB, fetched after the desk is up. Low-power devices keep the synthetic room.
+  let envIsHdri = false;
+  const ENV_GAIN = 0.55; // the HDRI is brighter than the synthetic room; this keeps the props at the same overall brightness
+  function loadHdri() {
+    if (low) return;
+    new HDRLoader().load('/hdri/lounge-256.hdr', (hdr) => {
+      if (disposed) { hdr.dispose(); return; }
+      hdr.mapping = THREE.EquirectangularReflectionMapping;
+      const t = pmrem.fromEquirectangular(hdr).texture;
+      hdr.dispose();
+      const old = envTex;
+      envTex = t; envIsHdri = true;
+      scene.environment = t;
+      old.dispose();
+      kick(0.3);
+    }, undefined, () => { /* keep the synthetic room */ });
+  }
 
   const camera = new THREE.PerspectiveCamera(36, 1, 0.02, 20);
   const camPos = new THREE.Vector3(...CAM.desk.pos), camLook = new THREE.Vector3(...CAM.desk.look);
@@ -283,6 +303,7 @@ export function createWorld(o: WorldOpts): DeskWorld {
       startIntro(); camera.position.copy(camPos); camera.lookAt(camLook);
       renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); // the shadow pass compiles on its first draw
       o.onReady();
+      loadHdri();
     });
   }
 
@@ -344,7 +365,8 @@ export function createWorld(o: WorldOpts): DeskWorld {
       m.material = mat; m.receiveShadow = false; bakeMats.push(mat);
     }
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 0.9).rotateX(-Math.PI / 2), new THREE.ShadowMaterial({ opacity: 0.45, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4 }));
-    sheet.position.set(0, 0.0008, -0.1); // the desk top: 1.8 × 0.9 m, centred 10 cm back sheet.receiveShadow = true; sheet.renderOrder = 1;
+    sheet.position.set(0, 0.0008, -0.1); // the desk top: 1.8 × 0.9 m, centred 10 cm back
+    sheet.receiveShadow = true; sheet.renderOrder = 1; // these two sat inside the comment above, so the desk never caught the lamp's shadows
     scene.add(sheet);
   }
 
@@ -1131,7 +1153,7 @@ export function createWorld(o: WorldOpts): DeskWorld {
     } else if (Math.abs(lampLevel - lw) > 0.003) { lampLevel += (lw - lampLevel) * Math.min(1, dt * 14); busy = true; }
     const dim = 1 - 0.72 * focusLevel;
     if (Math.abs(daylight - dayWant) > 0.003) { daylight += (dayWant - daylight) * Math.min(1, dt * 3); busy = true; }
-    lamp.intensity = 45 * lampLevel * dim; drawerFill.intensity = 5 * dim; hemi.intensity = (0.12 + 0.55 * daylight) * dim; heater.intensity = 1.6 * dim; scene.environmentIntensity = (0.07 + 0.3 * daylight) * dim;
+    lamp.intensity = 45 * lampLevel * dim; drawerFill.intensity = 5 * dim; hemi.intensity = (0.12 + 0.55 * daylight) * dim; heater.intensity = 1.6 * dim; scene.environmentIntensity = (0.07 + 0.3 * daylight) * dim * (envIsHdri ? ENV_GAIN : 1);
     moon.intensity = 1.1 + 3 * daylight; moon.color.setHex(0x9fb8ff).lerp(dayCol, daylight);
     // the bake was lit by the lamp; daylight lifts the floor under it, so the room is never black by day
     const base = 0.18 + 0.34 * daylight;
