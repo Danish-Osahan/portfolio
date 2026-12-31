@@ -245,6 +245,7 @@ export function createWorld(o: WorldOpts): DeskWorld {
 
     for (const n of nodes.filter((n) => n.userData.kind === 'badge')) badges.push({ node: n, id: n.userData.pid });
     nodes.filter((n) => n.userData.kind === 'lamp').forEach((n) => lampNodes.push(n));
+    chair = nodes.find((n) => n.userData.kind === 'chair') ?? null;
 
     resize();
     setupScreens();
@@ -262,6 +263,7 @@ export function createWorld(o: WorldOpts): DeskWorld {
     setSky(phaseNow());
     makeBlobs();
     makeNotes();
+    makeLights();
     // screens that wake up now and then, like a phone getting a message
     for (const id of ['mail', 'testphone']) dyns.filter((d) => d.pid === id).forEach((d) => d.node.traverse((m) => {
       const mt = (m as THREE.Mesh).material as THREE.MeshStandardMaterial | undefined;
@@ -332,7 +334,7 @@ export function createWorld(o: WorldOpts): DeskWorld {
     const tl = new THREE.TextureLoader();
     for (const m of baked) {
       const name = (m.material as THREE.Material).name.replace('bake_', '');
-      const file = '/models/bake/' + name + (mobile && name === 'desk' ? '-half' : '') + '.webp';
+      const file = '/models/bake/' + name + (mobile && name !== 'lamp' ? '-half' : '') + '.webp';
       const mat = new THREE.MeshBasicMaterial({ color: 0x111111 });
       tl.load(file, (t) => {
         t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.anisotropy = 4;
@@ -585,6 +587,8 @@ export function createWorld(o: WorldOpts): DeskWorld {
   // ---------- pointer: grab, throw, pull, click ----------
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
   const plane = new THREE.Plane(), hit = new THREE.Vector3();
+  // the chair turns on its gas lift: drag it round, or click for a spin that runs down
+  let chair: THREE.Object3D | null = null, chairVel = 0, chairDrag: null | { x: number; t: number; v: number } = null;
   let grab: null | { d: Dyn; c: CANNON.PointToPointConstraint; hand: CANNON.Body; y: number; lifted: boolean } = null;
   let pull: null | { d: Drawer; z: number; t0: number } = null;
   let down: null | { x: number; y: number; t: number; target: THREE.Object3D | null; id: number } = null;
@@ -608,6 +612,7 @@ export function createWorld(o: WorldOpts): DeskWorld {
     canvas.setPointerCapture(e.pointerId);
     const kind = target.userData.kind;
     if (kind === 'screen') return;
+    if (kind === 'chair') { chairDrag = { x: e.clientX, t: performance.now(), v: 0 }; chairVel = 0; return; }
     if (kind === 'dyn') {
       const d = dyns.find((x) => x.node === target)!;
       const hand = new CANNON.Body({ mass: 0, type: CANNON.Body.STATIC, position: toVec(h.point) });
@@ -644,7 +649,7 @@ export function createWorld(o: WorldOpts): DeskWorld {
     const k = t?.userData.kind, pid = t?.userData.pid as string | undefined;
     for (const n of notes) n.want = t === n.mesh ? 1 : 0;
     if (notes.some((n) => Math.abs(n.want - n.lift) > 0.01)) kick(0.6);
-    const label = !t ? '' : k === 'note' ? t.userData.label : k === 'screen' ? (t.userData.view === 'about' ? 'About me' : 'Terminal · type here') : k === 'lamp' ? (lampOn ? 'Lamp off' : 'Lamp on')
+    const label = !t ? '' : k === 'chair' ? 'Spin the chair' : k === 'note' ? t.userData.label : k === 'screen' ? (t.userData.view === 'about' ? 'About me' : 'Terminal · type here') : k === 'lamp' ? (lampOn ? 'Lamp off' : 'Lamp on')
       : k === 'drawer' ? (LABEL[t.name] ?? 'Open') : pid ? LABEL[pid] ?? '' : k === 'dyn' ? 'Pick me up' : '';
     canvas.style.cursor = t ? (k === 'dyn' && !pid ? 'grab' : 'pointer') : '';
     if (label !== hoverKey || label) o.onHover(label ? { label, x: e.clientX, y: e.clientY } : null);
@@ -656,6 +661,12 @@ export function createWorld(o: WorldOpts): DeskWorld {
     else if (hoverKey) { hoverKey = ''; o.onHover(null); }
     if (!mobile || focus) { parX = ((e.clientX - r.left) / r.width - 0.5); parY = ((e.clientY - r.top) / r.height - 0.5); kick(0.4); }
     if (focus && spinFrom !== null) { focus.spin = (e.clientX - spinFrom) / 260; return; }
+    if (chairDrag && chair) {
+      const now = performance.now(), d = (e.clientX - chairDrag.x) * 0.012;
+      chair.rotation.y += d; chairDrag.v = d / Math.max(0.008, (now - chairDrag.t) / 1000); chairDrag.x = e.clientX; chairDrag.t = now;
+      if (Math.abs(d) > 0.01) sfx.creak(Math.min(1, Math.abs(d) * 8));
+      kick(0.4); return;
+    }
     if (!grab && !pull) return;
     setNdc(e);
     if (grab) {
@@ -674,6 +685,10 @@ export function createWorld(o: WorldOpts): DeskWorld {
   function onUp(e: PointerEvent) {
     const click = down && Math.hypot(e.clientX - down.x, e.clientY - down.y) < 6 && performance.now() - down.t < 380;
     const target = down?.target ?? null;
+    if (chairDrag) {
+      chairVel = click ? (Math.random() < 0.5 ? -1 : 1) * 7 : THREE.MathUtils.clamp(chairDrag.v, -14, 14);
+      chairDrag = null; sfx.creak(0.8); kick(1); down = null; return;
+    }
     if (grab) {
       world.removeConstraint(grab.c); world.removeBody(grab.hand);
       grab.d.body.linearDamping = 0.05; grab.d.body.angularDamping = 0.3;
@@ -968,6 +983,46 @@ export function createWorld(o: WorldOpts): DeskWorld {
     }
   }
 
+  // fairy lights over the window and a bias light behind the monitor: drawn here, not baked, so they glow and twinkle
+  let fairy: { update: (t: number, day: number, dim: number) => void } | null = null;
+  function glowTex(stops: [number, string][]) {
+    const cv = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), g = cv.getContext('2d')!;
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [p, c] of stops) gr.addColorStop(p, c);
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  function makeLights() {
+    // the string: swags along the top of the window frame, then down both sides
+    const Z = -0.528, L = -1.05, Rt = -0.39, T = 0.985, pts: THREE.Vector3[] = [];
+    const swags = 3, per = 9;
+    for (let s = 0; s < swags; s++) for (let i = 0; i < per; i++) {
+      const u = i / per, x = L + (Rt - L) * ((s + u) / swags);
+      pts.push(new THREE.Vector3(x, T - Math.sin(u * Math.PI) * 0.055, Z));
+    }
+    for (const [x, dir] of [[L, -1], [Rt, 1]] as const) for (let i = 1; i <= 6; i++) pts.push(new THREE.Vector3(x + dir * 0.012 * Math.sin(i * 1.7), T - i * 0.075, Z));
+    const wire = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts.slice(0, swags * per).concat([new THREE.Vector3(Rt, T, Z)])), new THREE.LineBasicMaterial({ color: 0x1a1712 }));
+    wire.raycast = () => {}; scene.add(wire);
+    const n = pts.length, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), ph = Array.from({ length: n }, () => Math.random() * 6.28);
+    pts.forEach((p, i) => p.toArray(pos, i * 3));
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    const mat = new THREE.PointsMaterial({ size: 0.05, map: glowTex([[0, 'rgba(255,250,235,1)'], [0.12, 'rgba(255,214,140,.95)'], [0.35, 'rgba(255,170,80,.35)'], [1, 'rgba(255,150,60,0)']]),
+      vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false });
+    const bulbs = new THREE.Points(geo, mat); bulbs.raycast = () => {}; bulbs.renderOrder = 3; scene.add(bulbs);
+    // bias light: a soft glow on the wall round the back of the monitor
+    const bias = new THREE.Mesh(new THREE.PlaneGeometry(1.05, 0.66), new THREE.MeshBasicMaterial({
+      map: glowTex([[0, 'rgba(130,140,255,.85)'], [0.45, 'rgba(110,110,255,.35)'], [1, 'rgba(90,90,255,0)']]), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
+    bias.position.set(0.05, 0.3, -0.587); bias.raycast = () => {}; scene.add(bias);
+    const biasMat = bias.material as THREE.MeshBasicMaterial;
+    fairy = {
+      update(t, day, dimK) {
+        const k = (1 - 0.6 * day) * (0.55 + 0.45 * dimK);
+        for (let i = 0; i < n; i++) { const b = k * (0.62 + 0.38 * Math.sin(t * (0.9 + (i % 5) * 0.23) + ph[i])); col[i * 3] = b; col[i * 3 + 1] = b; col[i * 3 + 2] = b; }
+        geo.attributes.color.needsUpdate = true;
+        biasMat.opacity = (0.75 - 0.45 * day) * (0.5 + 0.5 * dimK);
+      },
+    };
+  }
+
   function makeBlobs() {
     const cv = document.createElement('canvas'); cv.width = cv.height = 128;
     const g = cv.getContext('2d')!; g.filter = 'blur(10px)'; g.fillStyle = '#000';
@@ -1083,6 +1138,8 @@ export function createWorld(o: WorldOpts): DeskWorld {
     for (const bm of bakeMats) if (bm.map) bm.color.setScalar((base + (1 - base) * lampLevel) * dim);
     if (bulb) bulb.emissiveIntensity = 2.5 * lampLevel + 0.02;
     for (const l of lanyards) if (l.update(dt)) busy = moved = true;
+    if (chair && !chairDrag && Math.abs(chairVel) > 0.02) { chair.rotation.y += chairVel * dt; chairVel *= Math.exp(-dt * 1.6); busy = true; }
+    if (fairy) fairy.update(now / 1000, daylight, dim);
     // notes: hover peels one off the wall; after the opening they lift in turn, once, so the eye finds the menu
     const wt = now / 1000 - noteWaveAt;
     notes.forEach((n, i) => {

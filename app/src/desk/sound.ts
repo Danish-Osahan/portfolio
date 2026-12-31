@@ -204,3 +204,12 @@ export function flicker(steps: [number, number][]) {
   };
   if (c.state === 'running') go(); else void c.resume().then(go).catch(() => {});
 }
+
+/** An office chair turning: a dry squeak of the gas lift, throttled so a drag doesn't machine-gun it. */
+let creakAt = 0;
+export function creak(v: number) {
+  if (!ready()) return;
+  const t = ctx!.currentTime; if (t - creakAt < 0.18) return; creakAt = t;
+  noise(t, 0.09 + 0.08 * v, 'bandpass', 900 + Math.random() * 500, 9, 0.08 + 0.12 * v, 0.01, 1400);
+  tone(t, 180 + Math.random() * 60, 0.07, 0.015 * v, 'triangle', 240);
+}

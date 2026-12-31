@@ -627,11 +627,231 @@ def viewport_image():
     sc.render.engine = eng
     return path
 
+
+# ======================================================================
+# the room around the desk: wood floor, a rug, a chair pulled out, a bookshelf, a plant.
+# Materials named dc_* bake into their own atlas so they don't eat the desk's texels.
+# ======================================================================
+def wood_floor(name):
+    m = mat(name, (0.22, 0.14, 0.08), 0.55); nt = m.node_tree; n = nt.nodes; b = bsdf(m)
+    tc = n.new('ShaderNodeTexCoord'); mp = n.new('ShaderNodeMapping'); mp.inputs['Rotation'].default_value = (0, 0, math.radians(90))
+    nt.links.new(tc.outputs['Object'], mp.inputs['Vector'])
+    br = n.new('ShaderNodeTexBrick'); br.offset = 0.37; br.offset_frequency = 1
+    br.inputs['Scale'].default_value = 1.0; br.inputs['Brick Width'].default_value = 1.25; br.inputs['Row Height'].default_value = 0.13
+    br.inputs['Mortar Size'].default_value = 0.0025; br.inputs['Mortar Smooth'].default_value = 0.3; br.inputs['Bias'].default_value = 0.0
+    br.inputs['Color1'].default_value = (0.17, 0.10, 0.055, 1); br.inputs['Color2'].default_value = (0.27, 0.165, 0.09, 1); br.inputs['Mortar'].default_value = (0.04, 0.025, 0.015, 1)
+    nt.links.new(mp.outputs['Vector'], br.inputs['Vector'])
+    wv = n.new('ShaderNodeTexWave'); wv.inputs['Scale'].default_value = 2.2; wv.inputs['Distortion'].default_value = 7; wv.inputs['Detail'].default_value = 4; wv.inputs['Detail Scale'].default_value = 2
+    nt.links.new(mp.outputs['Vector'], wv.inputs['Vector'])
+    gr = n.new('ShaderNodeMapRange'); gr.inputs['To Min'].default_value = 0.72; gr.inputs['To Max'].default_value = 1.08
+    nt.links.new(wv.outputs['Fac'], gr.inputs['Value'])
+    mul = n.new('ShaderNodeMix'); mul.data_type = 'RGBA'; mul.blend_type = 'MULTIPLY'; mul.inputs['Factor'].default_value = 1.0
+    nt.links.new(br.outputs['Color'], mul.inputs[6]); nt.links.new(gr.outputs['Result'], mul.inputs[7])
+    nt.links.new(mul.outputs[2], b.inputs['Base Color'])
+    return m
+
+def rug_mat(name, hw, hh):
+    """A worn kilim: rust field, diamond rings, cream and navy border, wool noise over all of it."""
+    m = mat(name, (0.3, 0.1, 0.07), 0.95); nt = m.node_tree; n = nt.nodes; b = bsdf(m)
+    tc = n.new('ShaderNodeTexCoord'); sp = n.new('ShaderNodeSeparateXYZ'); nt.links.new(tc.outputs['Object'], sp.inputs['Vector'])
+    def op(o, a, bb=None, v=None):
+        nd = n.new('ShaderNodeMath'); nd.operation = o
+        for i, x in enumerate((a, bb)):
+            if x is None: continue
+            if isinstance(x, (int, float)): nd.inputs[i].default_value = x
+            else: nt.links.new(x, nd.inputs[i])
+        return nd.outputs[0]
+    ax = op('DIVIDE', op('ABSOLUTE', sp.outputs['X']), hw); ay = op('DIVIDE', op('ABSOLUTE', sp.outputs['Y']), hh)
+    edge = op('MAXIMUM', ax, ay)
+    wob = n.new('ShaderNodeTexNoise'); wob.inputs['Scale'].default_value = 6; nt.links.new(tc.outputs['Object'], wob.inputs['Vector'])
+    diam = op('SINE', op('MULTIPLY', op('ADD', op('ADD', ax, ay), op('MULTIPLY', wob.outputs['Fac'], 0.06)), 22.0))
+    field = n.new('ShaderNodeValToRGB'); nt.links.new(diam, field.inputs['Fac'])
+    field.color_ramp.elements[0].position = 0.25; field.color_ramp.elements[0].color = (0.30, 0.085, 0.05, 1)
+    field.color_ramp.elements[1].position = 0.75; field.color_ramp.elements[1].color = (0.42, 0.16, 0.08, 1)
+    brd = n.new('ShaderNodeValToRGB'); nt.links.new(edge, brd.inputs['Fac']); cr = brd.color_ramp; cr.interpolation = 'CONSTANT'
+    cr.elements[0].position = 0.0; cr.elements[0].color = (0, 0, 0, 0)
+    for pos, col in ((0.80, (0.70, 0.62, 0.48, 1)), (0.835, (0.13, 0.17, 0.30, 1)), (0.90, (0.70, 0.62, 0.48, 1)), (0.935, (0.30, 0.085, 0.05, 1))):
+        e = cr.elements.new(pos); e.color = col
+    cr.elements[1].position = 1.0; cr.elements[1].color = (0.30, 0.085, 0.05, 1)
+    inb = op('GREATER_THAN', edge, 0.8)
+    mx = n.new('ShaderNodeMix'); mx.data_type = 'RGBA'; nt.links.new(inb, mx.inputs['Factor'])
+    nt.links.new(field.outputs['Color'], mx.inputs[6]); nt.links.new(brd.outputs['Color'], mx.inputs[7])  # by index: the colour sockets, not the float ones of the same name
+    nz = n.new('ShaderNodeTexNoise'); nz.inputs['Scale'].default_value = 300; nz.inputs['Detail'].default_value = 8
+    wr = n.new('ShaderNodeMapRange'); wr.inputs['To Min'].default_value = 0.7; wr.inputs['To Max'].default_value = 1.1; nt.links.new(nz.outputs['Fac'], wr.inputs['Value'])
+    wool = n.new('ShaderNodeMix'); wool.data_type = 'RGBA'; wool.blend_type = 'MULTIPLY'; wool.inputs['Factor'].default_value = 1.0
+    nt.links.new(field.outputs['Color'], wool.inputs[6]);  # the border is geometry now (see room_decor)
+    nt.links.new(wr.outputs['Result'], wool.inputs[7])
+    nt.links.new(wool.outputs[2], b.inputs['Base Color'])
+    return m
+
+def soften(o, lvl=2):
+    sm = o.modifiers.new('ss', 'SUBSURF'); sm.levels = lvl; sm.render_levels = lvl
+    return o
+
+def wrinkle(o, strength=0.012, size=0.05):
+    tx = bpy.data.textures.new('wr', 'CLOUDS'); tx.noise_scale = size; tx.noise_depth = 2
+    dm = o.modifiers.new('wr', 'DISPLACE'); dm.texture = tx; dm.strength = strength; dm.mid_level = 0.5
+    return o
+
+def leafy(name): return mat(name, (0.10, 0.24, 0.11), 0.5, coat=0.25)
+
+def plant_leaf(loc, yaw, tilt, size, m):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1, segments=14, ring_count=8, location=loc)
+    lf = bpy.context.object; lf.scale = (size * 0.75, size, size * 0.06)
+    lf.rotation_euler = (tilt, 0, yaw); lf.data.materials.append(m); bpy.ops.object.shade_smooth()
+    return lf
+
+def room_decor(o):
+    # the rug, under the desk and out in front of it
+    RW, RH = 1.7, 1.15
+    # border bands as stacked layers: cream, navy, cream, then the patterned field on top
+    rz = -0.744
+    for k, (inset, col) in enumerate(((0.0, (0.66, 0.58, 0.45)), (0.035, (0.12, 0.16, 0.28)), (0.075, (0.66, 0.58, 0.45)))):
+        cube('rugb', (RW - 2 * inset, RH - 2 * inset, 0.012), V(o, 0.05, -0.2, rz + k * 0.0015), mat('dc_rugb%d' % k, col, 0.95), bevel=0.004 if k == 0 else 0, seg=2)
+    cube('rug', (RW - 0.19, RH - 0.19, 0.012), V(o, 0.05, -0.2, rz + 0.0045), rug_mat('dc_rug', (RW - 0.19) / 2, (RH - 0.19) / 2))
+    fr = mat('dc_fringe', (0.74, 0.67, 0.53), 0.95); rf = random.Random(3)
+    for sx in (-1, 1):
+        for k in range(46):
+            yy = -0.2 - RH / 2 + 0.02 + k * (RH - 0.04) / 45
+            ln = rf.uniform(0.035, 0.05)
+            cube('fringe', (ln, 0.004, 0.002), V(o, 0.05 + sx * (RW / 2 + ln / 2 - 0.002), yy + rf.uniform(-0.003, 0.003), -0.7485), fr, rot=(0, 0, rf.uniform(-0.2, 0.2)))
+    # a task chair pulled back and turned, as if someone just stood up. Base stays; the seat turns on the site.
+    cx, cy, yaw = 0.62, -0.78, math.radians(-48)
+    base = empty('chairbase', V(o, cx, cy, -0.75), (0, 0, yaw))
+    blk = worn('dc_chairblk', (0.03, 0.03, 0.035), 0.4, coat=0.3)
+    for k in range(5):
+        a = k / 5 * math.pi * 2
+        cube('cleg', (0.30, 0.04, 0.025), (math.cos(a) * 0.15, math.sin(a) * 0.15, 0.07), blk, bevel=0.008, rot=(0, math.radians(-6), a), parent=base)
+        cyl(0.025, 0.04, (math.cos(a) * 0.29, math.sin(a) * 0.29, 0.028), mat('dc_caster', (0.05, 0.05, 0.05), 0.5), rot=(math.radians(90), 0, a), parent=base, verts=16)
+    cyl(0.04, 0.06, (0, 0, 0.1), blk, parent=base)
+    cyl(0.022, 0.25, (0, 0, 0.23), worn('dc_chrome', (0.6, 0.6, 0.62), 0.25, coat=0), parent=base)
+    seat = empty('chair', V(o, cx, cy, -0.75 + 0.33), (0, 0, yaw))  # pivot on the gas lift
+    fab = mat('dc_fabric', (0.11, 0.12, 0.13), 0.9)
+    cube('cmech', (0.18, 0.18, 0.04), (0, 0, 0.0), blk, bevel=0.01, parent=seat)
+    cube('cseat', (0.48, 0.46, 0.08), (0, 0.02, 0.06), fab, bevel=0.03, seg=5, parent=seat)
+    cube('cspine', (0.06, 0.03, 0.24), (0, -0.25, 0.13), blk, bevel=0.01, parent=seat)
+    cube('cback', (0.44, 0.06, 0.32), (0, -0.27, 0.36), fab, bevel=0.03, seg=5, rot=(math.radians(-8), 0, 0), parent=seat)
+    for sx in (-1, 1):
+        cube('carmp', (0.03, 0.03, 0.18), (sx * 0.25, -0.02, 0.15), blk, bevel=0.008, parent=seat)
+        cube('carm', (0.06, 0.24, 0.03), (sx * 0.25, 0.0, 0.25), blk, bevel=0.012, parent=seat)
+    for ob in [c for c in seat.children if c.name.startswith(('cseat', 'cback'))]: soften(ob, 2)
+    cube('cseam', (0.40, 0.004, 0.004), (0, -0.12, 0.101), blk, parent=seat)  # piping where the cushion meets
+    cube('cbackrim', (0.46, 0.03, 0.34), (0, -0.285, 0.36), blk, bevel=0.03, seg=4, rot=(math.radians(-8), 0, 0), parent=seat)
+    # a hoodie over the backrest: front and back panels hanging off the top, sleeves dropping down one side
+    hood = mat('dc_hoodie', (0.24, 0.26, 0.22), 0.95)
+    for y_, h_ in ((-0.218, 0.17), (-0.322, 0.24)):  # front of the backrest, then the longer back
+        pnl = cube('hoodp', (0.40, 0.022, h_), (0.01, y_ - (0.52 - h_ / 2 - 0.36) * math.tan(math.radians(8)), 0.525 - h_ / 2), hood, bevel=0.01, seg=3, rot=(math.radians(-8), 0, 0), parent=seat)
+        soften(pnl, 2); wrinkle(pnl, 0.014, 0.04)
+    top_ = cube('hoodt', (0.42, 0.125, 0.03), (0.01, -0.295, 0.532), hood, bevel=0.015, seg=3, rot=(math.radians(-8), 0, 0), parent=seat); soften(top_, 2); wrinkle(top_, 0.01, 0.05)
+    for sx, sl in ((0.21, 0.34), (-0.2, 0.22)):
+        sv = cube('hoods', (0.07, 0.07, sl), (sx, -0.345, 0.50 - sl / 2), hood, bevel=0.03, seg=3, rot=(math.radians(-14), math.radians(6 if sx > 0 else -4), 0), parent=seat)
+        soften(sv, 2); wrinkle(sv, 0.01, 0.03)
+    cube('hoodcuff', (0.075, 0.075, 0.03), (0.215, -0.38, 0.50 - 0.34), mat('dc_hoodcuff', (0.18, 0.2, 0.17), 0.95), bevel=0.02, seg=3, parent=seat)
+    # a bookshelf against the wall to the right of the desk
+    bx, by, H, W, D = 1.17, 0.44, 1.55, 0.46, 0.30
+    sh = worn('dc_shelf', (0.42, 0.29, 0.17), 0.55, coat=0.1)
+    z0 = -0.75
+    for sx in (-1, 1): cube('bss', (0.022, D, H), V(o, bx + sx * (W / 2 - 0.011), by, z0 + H / 2), sh, bevel=0.002)
+    cube('bsback', (W, 0.008, H), V(o, bx, by + D / 2 - 0.004, z0 + H / 2), sh)
+    levels = [z0 + 0.06, z0 + 0.42, z0 + 0.78, z0 + 1.14, z0 + H - 0.011]
+    for z in levels: cube('bsshelf', (W - 0.04, D - 0.01, 0.022), V(o, bx, by, z), sh, bevel=0.002)
+    cube('bskick', (W - 0.04, 0.02, 0.05), V(o, bx, by - D / 2 + 0.01, z0 + 0.025), sh)
+    rnd = random.Random(11)
+    palette = [(0.55, 0.12, 0.10), (0.10, 0.20, 0.38), (0.80, 0.68, 0.45), (0.12, 0.30, 0.22), (0.85, 0.82, 0.76), (0.20, 0.20, 0.22), (0.75, 0.42, 0.15), (0.35, 0.18, 0.35)]
+    bmats = [worn('dc_book%d' % i, c, 0.6, coat=0.05) for i, c in enumerate(palette)]
+    bandm = mat('dc_bookband', (0.75, 0.62, 0.32), 0.4, metal=0.6); labelm = mat('dc_booklabel', (0.86, 0.83, 0.74), 0.8)
+    for li, z in enumerate(levels[:-1]):
+        x = bx - W / 2 + 0.035; xend = bx + W / 2 - 0.035 - (0.12 if li == 2 else 0)
+        while x < xend:
+            w_ = rnd.uniform(0.016, 0.04); h_ = rnd.uniform(0.19, 0.29); d_ = rnd.uniform(0.15, 0.22)
+            if x + w_ > xend: break
+            lean = rnd.random() < 0.12 and x > bx - W / 2 + 0.1
+            cube('book', (w_, d_, h_), V(o, x + w_ / 2 + (0.02 if lean else 0), by - D / 2 + d_ / 2 + 0.03, z + 0.011 + h_ / 2 - (0.01 if lean else 0)),
+                 rnd.choice(bmats), bevel=0.0015, seg=2, rot=(0, math.radians(-14) if lean else 0, 0))
+            fy = by - D / 2 + 0.03 - 0.0006
+            if not lean and rnd.random() < 0.55:  # spine bands and a title label
+                for zz in (z + 0.011 + h_ - 0.025, z + 0.011 + 0.03):
+                    cube('band', (w_ * 0.98, 0.0012, 0.005), V(o, x + w_ / 2, fy, zz), bandm)
+                if w_ > 0.022: cube('label', (w_ * 0.7, 0.0012, h_ * 0.32), V(o, x + w_ / 2, fy, z + 0.011 + h_ * 0.58), labelm)
+            x += w_ + (0.03 if lean else rnd.uniform(0.0, 0.003))
+            if rnd.random() < 0.07: x += rnd.uniform(0.03, 0.07)  # a gap where a book is out
+        if li == 2:  # a small stack lying flat at the end of one shelf
+            for k in range(4):
+                cube('bookf', (0.12 - k * 0.006, 0.17, 0.028), V(o, xend + 0.065, by - 0.02, z + 0.011 + 0.014 + k * 0.029), bmats[(k * 3) % 8], bevel=0.0015, seg=2, rot=(0, 0, rnd.uniform(-0.15, 0.15)))
+    # things that end up on a shelf: a puzzle cube, a framed photo, a mug of pens
+    zc = levels[2] + 0.011
+    rc = empty('rubik', V(o, bx + W / 2 - 0.10, by - 0.06, zc), (0, 0, 0.5))
+    cube('rcore', (0.056, 0.056, 0.056), (0, 0, 0.028), mat('dc_rcore', (0.02, 0.02, 0.02), 0.4), bevel=0.004, parent=rc)
+    cols_ = [(0.85, 0.1, 0.08), (0.95, 0.95, 0.95), (0.1, 0.35, 0.8), (0.95, 0.75, 0.05), (0.1, 0.6, 0.25), (0.95, 0.45, 0.05)]
+    sm_ = [mat('dc_rc%d' % i, c, 0.3, coat=0.5) for i, c in enumerate(cols_)]
+    for i in range(3):
+        for j in range(3):
+            cube('rs', (0.016, 0.001, 0.016), (-0.0185 + i * 0.0185, -0.0285, 0.0095 + j * 0.0185), sm_[(i + j * 2) % 6], bevel=0.002, parent=rc)
+            cube('rs', (0.016, 0.016, 0.001), (-0.0185 + i * 0.0185, -0.0185 + j * 0.0185, 0.0565), sm_[(i * 2 + j + 3) % 6], bevel=0.002, parent=rc)
+            cube('rs', (0.001, 0.016, 0.016), (0.0285, -0.0185 + i * 0.0185, 0.0095 + j * 0.0185), sm_[(i + j + 1) % 6], bevel=0.002, parent=rc)
+    zf = levels[3] + 0.011
+    fr_ = empty('frame', V(o, bx + W / 2 - 0.09, by + 0.06, zf), (math.radians(-12), 0, -0.2))
+    cube('frm', (0.13, 0.012, 0.17), (0, 0, 0.085), mat('dc_frame', (0.05, 0.04, 0.035), 0.5), bevel=0.003, parent=fr_)
+    ph_ = mat('dc_photo', (0.5, 0.45, 0.4), 0.6); nt = ph_.node_tree; n = nt.nodes  # a sunset photo, by gradient
+    gtc = n.new('ShaderNodeTexCoord'); gsep = n.new('ShaderNodeSeparateXYZ'); nt.links.new(gtc.outputs['Object'], gsep.inputs['Vector'])
+    gm = n.new('ShaderNodeMapRange'); gm.inputs['From Min'].default_value = -0.07; gm.inputs['From Max'].default_value = 0.07; nt.links.new(gsep.outputs['Z'], gm.inputs['Value'])
+    grr = n.new('ShaderNodeValToRGB'); grr.color_ramp.elements[0].color = (0.10, 0.08, 0.12, 1); grr.color_ramp.elements[1].color = (0.45, 0.55, 0.75, 1)
+    grr.color_ramp.elements.new(0.45).color = (0.95, 0.55, 0.25, 1); nt.links.new(gm.outputs['Result'], grr.inputs['Fac']); nt.links.new(grr.outputs['Color'], bsdf(ph_).inputs['Base Color'])
+    cube('photo', (0.105, 0.002, 0.14), (0, -0.0062, 0.085), ph_, parent=fr_)
+    zm = levels[1] + 0.011
+    cyl(0.04, 0.095, V(o, bx + W / 2 - 0.08, by - 0.04, zm + 0.0475), worn('dc_mug', (0.80, 0.78, 0.72), 0.4), verts=24)
+    for k in range(5):
+        a = k * 1.3
+        cyl(0.004, 0.15, V(o, bx + W / 2 - 0.08 + math.cos(a) * 0.015, by - 0.04 + math.sin(a) * 0.015, zm + 0.1), mat('dc_pen%d' % (k % 3), [(0.1, 0.2, 0.6), (0.05, 0.05, 0.05), (0.8, 0.2, 0.1)][k % 3], 0.4),
+            rot=(math.sin(a) * 0.18, math.cos(a) * 0.18, 0), verts=10)
+    # skirting along the wall, a socket and the power strip under the desk, a light switch by the window
+    sk = worn('dc_skirt', (0.70, 0.68, 0.63), 0.5, coat=0.1)
+    cube('skirt', (3.0, 0.016, 0.085), V(o, 0, 0.582, -0.75 + 0.0425), sk, bevel=0.003)
+    whitep = worn('dc_plate', (0.82, 0.81, 0.77), 0.35)
+    cube('socket', (0.085, 0.008, 0.085), V(o, 0.22, 0.586, -0.53), whitep, bevel=0.004)
+    for dx in (-0.012, 0.012): cyl(0.0035, 0.004, V(o, 0.22 + dx, 0.582, -0.53), mat('dc_hole', (0.01, 0.01, 0.01), 0.8), rot=(math.radians(90), 0, 0), verts=10)
+    cube('switch', (0.08, 0.008, 0.12), V(o, -1.12, 0.586, 0.28), whitep, bevel=0.004)
+    cube('rocker', (0.03, 0.01, 0.05), V(o, -1.12, 0.581, 0.28), whitep, bevel=0.003, rot=(math.radians(8), 0, 0))
+    pst = empty('pstrip', V(o, 0.05, 0.40, -0.75), (0, 0, 0.12))
+    cube('pbody', (0.34, 0.06, 0.04), (0, 0, 0.02), worn('dc_pstrip', (0.85, 0.84, 0.80), 0.4), bevel=0.008, parent=pst)
+    cube('pswitch', (0.025, 0.02, 0.01), (0.14, 0, 0.042), mat('dc_pled', (1.0, 0.35, 0.1), 0.4, emit=(1.0, 0.35, 0.1), emit_s=4), bevel=0.003, parent=pst)
+    for k in range(4):
+        cube('plug', (0.03, 0.035, 0.035), (-0.12 + k * 0.065, 0, 0.055), mat('dc_plug', (0.05, 0.05, 0.05), 0.5), bevel=0.006, parent=pst)
+    cm = mat('dc_cable', (0.03, 0.03, 0.03), 0.45)
+    cable([Vector(V(o, 0.22, 0.575, -0.53)), Vector(V(o, 0.22, 0.52, -0.70)), Vector(V(o, 0.2, 0.44, -0.745))], cm, 0.003)
+    for k, (tx, ty) in enumerate(((-0.25, 0.52), (0.05, 0.53), (0.35, 0.50), (0.6, 0.45))):
+        x0 = 0.05 - 0.12 + k * 0.065
+        cable([Vector(V(o, x0, 0.42, -0.70)), Vector(V(o, x0 + (tx - x0) * 0.3, 0.50, -0.55)), Vector(V(o, tx, ty, -0.25)), Vector(V(o, tx, ty, -0.03))], cm, 0.0025)
+
+    # on top: a trailing pothos
+    tz = levels[-1] + 0.011
+    cyl(0.07, 0.11, V(o, bx + 0.08, by - 0.02, tz + 0.055), worn('dc_pot', (0.82, 0.80, 0.74), 0.5), verts=24)
+    pm = leafy('dc_leaf')
+    for k in range(14):
+        a = k * 2.3; r_ = 0.04 + 0.03 * (k % 3)
+        hang = k % 3 == 0
+        z = tz + (0.12 if not hang else 0.05 - 0.05 * (k / 3))
+        plant_leaf(V(o, bx + 0.08 + math.cos(a) * r_, by - 0.02 + math.sin(a) * r_ * 0.6 - (0.07 if hang else 0), z), a, rnd.uniform(0.6, 1.2), 0.035, pm)
+    # a snake plant in the corner by the window: upright blades, banded, a little splayed
+    px_, py_ = -1.22, 0.40
+    cyl(0.13, 0.32, V(o, px_, py_, -0.75 + 0.16), worn('dc_planter', (0.16, 0.15, 0.14), 0.7), verts=28)
+    cyl(0.12, 0.01, V(o, px_, py_, -0.75 + 0.315), mat('dc_soil', (0.06, 0.045, 0.03), 0.95), verts=28)
+    snake = mat('dc_snake', (0.12, 0.26, 0.12), 0.5, coat=0.2); nt = snake.node_tree; n = nt.nodes
+    wvb = n.new('ShaderNodeTexWave'); wvb.wave_type = 'BANDS'; wvb.bands_direction = 'Z'; wvb.inputs['Scale'].default_value = 9; wvb.inputs['Distortion'].default_value = 9
+    rmp = n.new('ShaderNodeValToRGB'); rmp.color_ramp.elements[0].color = (0.04, 0.10, 0.045, 1); rmp.color_ramp.elements[1].color = (0.11, 0.22, 0.09, 1)
+    nt.links.new(wvb.outputs['Fac'], rmp.inputs['Fac']); nt.links.new(rmp.outputs['Color'], bsdf(snake).inputs['Base Color'])
+    rnd2 = random.Random(5)
+    for k in range(11):
+        a = k * 2.4 + rnd2.uniform(-0.3, 0.3); r_ = 0.015 + 0.06 * rnd2.random(); ht = rnd2.uniform(0.45, 0.82); lean = 0.06 + 0.22 * (r_ / 0.075)
+        bpy.ops.mesh.primitive_uv_sphere_add(radius=1, segments=12, ring_count=10, location=V(o, px_ + math.cos(a) * r_, py_ + math.sin(a) * r_, -0.43 + ht / 2))
+        bl = bpy.context.object; bl.scale = (0.03, 0.007, ht / 2)
+        bl.rotation_euler = (math.sin(a) * -lean, math.cos(a) * lean, a + 1.2); bl.data.materials.append(snake); bpy.ops.object.shade_smooth()
+
 if 'e' in SHOTS or 'f' in SHOTS or 'z' in SHOTS or EXPORT:
     vp = viewport_image() if ('e' in SHOTS or 'z' in SHOTS or EXPORT) else None
     cube('deskE', (1.8, 0.9, 0.035), V(O3, 0, 0.1, -0.0175), M_DESK, bevel=0.003)
     cube('wall', (3, 0.02, 2), V(O3, 0, 0.6, 0.9), mat('wallp', (0.30, 0.31, 0.28), 0.9))
-    cube('floorE', (4, 4, 0.01), V(O3, 0, 0, -0.75), mat('floor2', (0.04, 0.04, 0.04), 0.8))
+    cube('floorE', (4, 4, 0.01), V(O3, 0, 0, -0.75), wood_floor('floor2'))
     if 'e' in SHOTS or 'z' in SHOTS or EXPORT:
         # monitor
         mon = empty('monitor', V(O3, 0.05, 0.32, 0.0))
@@ -1091,6 +1311,7 @@ if 'e' in SHOTS or 'f' in SHOTS or 'z' in SHOTS or EXPORT:
         ht = bpy.context.object; ht.data.energy = 16; ht.data.size = 0.35; ht.data.color = (1.0, 0.42, 0.14)
         ht.rotation_euler = (Vector(V(O3, -0.4, 0.3, 0.2)) - ht.location).to_track_quat('-Z', 'Y').to_euler()
         fill_light(V(O3, 0.7, -0.9, 0.7), O3, 4)
+        room_decor(O3)
 
     # the contact phone, face up near the front edge, buzzing
     cp = empty('contact', V(O3, 0.24 if ('e' in SHOTS or EXPORT) else 0.0, -0.25, 0.0), (0, 0, -0.22))
@@ -1157,10 +1378,12 @@ def bake_static(static, lamp, movers):
     sc.cycles.samples = int(os.environ.get('BAKE_SAMPLES', '128'))
     sc.render.bake.margin = 6
     for o in movers: o.hide_render = True  # nothing that moves may leave a shadow on the desk
-    env = {'wallp', 'floor2'}
+    env = {'wallp', 'floor2', 'dc_rug', 'dc_rugb0', 'dc_rugb1', 'dc_rugb2'}
     kids = [o for o in static.children if o.type == 'MESH']
-    groups = [('desk', [o for o in kids if o.active_material and o.active_material.name not in env and not o.active_material.name.endswith('_scr')], 4096),
-              ('room', [o for o in kids if o.active_material and o.active_material.name in env], 1024),
+    mn = lambda o: o.active_material.name if o.active_material else ''
+    groups = [('desk', [o for o in kids if mn(o) and mn(o) not in env and not mn(o).startswith('dc_') and not mn(o).endswith('_scr')], 4096),
+              ('room', [o for o in kids if mn(o) in env], 2048),
+              ('decor', [o for o in kids if mn(o).startswith('dc_') and mn(o) not in env], 2048),
               ('lamp', [o for o in lamp.children if o.type == 'MESH' and o.active_material and o.active_material.name != 'bulb'], 1024)]
     for name, obs, res in groups:
         if not obs: continue
@@ -1181,12 +1404,13 @@ def bake_static(static, lamp, movers):
             nd = m_.node_tree.nodes.new('ShaderNodeTexImage'); nd.image = img; nd.name = 'BAKE_TARGET'
             m_.node_tree.nodes.active = nd
         t0 = __import__('time').time()
-        bpy.ops.object.bake(type='COMBINED', pass_filter={'DIRECT', 'INDIRECT', 'DIFFUSE', 'EMIT', 'TRANSMISSION'}, use_clear=True)
-        print('baked', name, len(me.polygons), 'faces in', round(__import__('time').time() - t0), 's')
-        sc.render.image_settings.file_format = 'WEBP'; sc.render.image_settings.quality = 88
-        img.save_render(os.path.join(BAKE_OUT, name + '.webp'), scene=sc)
-        if res > 1024:
-            img.scale(res // 2, res // 2); img.save_render(os.path.join(BAKE_OUT, name + '-half.webp'), scene=sc)
+        if True:
+          bpy.ops.object.bake(type='COMBINED', pass_filter={'DIRECT', 'INDIRECT', 'DIFFUSE', 'EMIT', 'TRANSMISSION'}, use_clear=True)
+          print('baked', name, len(me.polygons), 'faces in', round(__import__('time').time() - t0), 's')
+          sc.render.image_settings.file_format = 'WEBP'; sc.render.image_settings.quality = 88
+          img.save_render(os.path.join(BAKE_OUT, name + '.webp'), scene=sc)
+          if res > 1024:
+              img.scale(res // 2, res // 2); img.save_render(os.path.join(BAKE_OUT, name + '-half.webp'), scene=sc)
         for slot in ob.material_slots:  # tidy the nodes off the shared materials again
             m_ = slot.material
             if m_ and m_.use_nodes and 'BAKE_TARGET' in m_.node_tree.nodes: m_.node_tree.nodes.remove(m_.node_tree.nodes['BAKE_TARGET'])
@@ -1280,6 +1504,7 @@ def export_desk(path):
     badges = [tag(o, kind='badge', pid=pid) for o, pid in zip(sorted([o for o in objs if o.type == 'EMPTY' and o.name.startswith('badge')], key=lambda o: o.name),
                                                               ['scriptbox', 'ikior', 'trainee', 'engineer'])]
     tag(objs['lampbody'], kind='lamp')
+    chair = tag(objs['chair'], kind='chair')
 
     # colliders: boxes taken from the real surfaces
     cols = []
@@ -1337,7 +1562,7 @@ def export_desk(path):
             if root: ob.parent = root
             out.append(ob)
         return out
-    keep = set(dyn) | set(badges) | set(drawers) | set(cols) | {objs['lampbody']}
+    keep = set(dyn) | set(badges) | set(drawers) | set(cols) | {objs['lampbody'], chair}
     def members(root, stop):
         res = []
         for c in root.children:
@@ -1345,7 +1570,7 @@ def export_desk(path):
             res.append(c); res += members(c, stop)
         return res
     trash = []
-    for r in list(dyn) + badges + [objs['lampbody']]:
+    for r in list(dyn) + badges + [objs['lampbody'], chair]:
         ms = members(r, keep); flatten(r, ms, r.name + '_m'); trash += ms
     for g in drawers:
         ms = members(g, keep); flatten(g, ms, g.name + '_m'); trash += ms
