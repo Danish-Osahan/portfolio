@@ -166,3 +166,26 @@ export const projects: Project[] = [
 ];
 
 export const byId = (id: string) => projects.find((p) => p.id === id);
+
+export const EMAIL = 'danishcse091@gmail.com';
+export const LINKEDIN = 'https://www.linkedin.com/in/danishosahan/';
+export const GITHUB = 'https://github.com/Danish-Osahan';
+export const CV = '/Danishpreet-Singh-CV.pdf';
+
+export type Role = { id: string; when: string; title: string; where: string; text: string };
+
+export const timeline: Role[] = [
+  { id: 'scriptbox', when: 'Jul–Nov 2023', title: 'Web Developer Intern', where: 'Scriptbox', text: 'Frontend for Scriptbox’s tiffin service website, in React.' },
+  { id: 'ikior', when: 'Dec 2023–Jan 2024', title: 'React Native Developer Intern', where: 'Ikior', text: 'Sleep tracking from the phone’s motion sensors, and React Native screens from Figma.' },
+  { id: 'trainee', when: 'Jan–Jul 2024', title: 'Software Trainee', where: 'Laurasia and Gondwana Consultancy, Amritsar', text: 'First production React Native apps. Figma designs turned into reusable components.' },
+  { id: 'engineer', when: 'Aug 2024–now', title: 'Software Engineer', where: 'Laurasia and Gondwana Consultancy, Amritsar', text: 'Promoted from trainee. Only developer on ProfinWealth and Wysely, both on Google Play.' },
+  { id: 'award', when: 'Dec 2026', title: 'Lasting Impression Award', where: 'Laurasia and Gondwana Consultancy', text: 'The company’s Lasting Impression Award.' },
+];
+
+export const skills: [string, string[]][] = [
+  ['Mobile', ['React Native', 'Expo', 'SwiftUI', 'Android & iOS releases']],
+  ['Web', ['React', 'Next.js', 'TypeScript', 'JavaScript', 'Tailwind CSS']],
+  ['State & data', ['Redux', 'Redux-saga', 'Reselect', 'Redux-persist', 'React Query', 'REST APIs', 'Firebase']],
+  ['Craft', ['Figma to UI', 'Reusable components', 'Jest & React Testing Library', 'Git']],
+  ['Games', ['Unity & C#', 'Phaser', 'Blender']],
+];

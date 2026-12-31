@@ -1,6 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 
 export type Label = { x: number; y: number; visible: boolean };
 export type ViewState = {
@@ -45,24 +50,104 @@ type Anchor = { c: THREE.Vector3; n: THREE.Vector3; size: number; top: THREE.Vec
 export function createWorld(opts: Opts): WorldHandle {
   const { canvas } = opts;
   const mobile = () => canvas.clientWidth < 760;
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.mobile ? 1.6 : 2));
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, opts.mobile ? 1.5 : 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.18;
+  renderer.toneMappingExposure = 1.0;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, 0.05, 200);
 
-  // ---------- deep space lighting: warm key sun, cool rim, soft fill ----------
-  const hemi = new THREE.HemisphereLight(0x8f9cff, 0x1a1430, 0.55);
-  const key = new THREE.DirectionalLight(new THREE.Color('#FFD2A0'), 3.8);
-  key.position.set(-6, 4.5, 6.5);
-  const rim = new THREE.DirectionalLight(new THREE.Color('#6E9EFF'), 3.2);
-  rim.position.set(7, 2.5, -3.5);
-  const fill = new THREE.DirectionalLight(new THREE.Color('#8C9EFF'), 0.35);
-  fill.position.set(1.5, -2, 7);
-  scene.add(hemi, key, rim, fill);
+  // ---------- Amritsar in December: white daytime fog (dhund), lamps left on in it ----------
+  const FOG = new THREE.Color('#C9CDCA');
+  scene.fog = new THREE.Fog(FOG, 10, 40); // near/far follow the camera each frame
+  {
+    const c = document.createElement('canvas'); c.width = 4; c.height = 256;
+    const g = c.getContext('2d')!;
+    const grd = g.createLinearGradient(0, 0, 0, 256);
+    grd.addColorStop(0, '#A9B0B0');
+    grd.addColorStop(0.5, '#C6CAC7');
+    grd.addColorStop(1, '#DAD8D2');
+    g.fillStyle = grd; g.fillRect(0, 0, 4, 256);
+    const bg = new THREE.CanvasTexture(c);
+    bg.colorSpace = THREE.SRGBColorSpace;
+    scene.background = bg;
+  }
+  // fog scatters the sun, so light comes from everywhere and shadows stay soft
+  const hemi = new THREE.HemisphereLight(0xE4E9EA, 0x7E7466, 2.1);
+  const key = new THREE.DirectionalLight(new THREE.Color('#FFF1DE'), 1.9); // the sun, a pale disc behind the fog
+  key.position.set(-5, 6, 6);
+  const fill = new THREE.DirectionalLight(new THREE.Color('#D2DCE2'), 0.7);
+  fill.position.set(6, -2, 4);
+  scene.add(hemi, key, fill);
+
+  // ---------- fog banks: soft sheets drifting past the planet, lit warm from below ----------
+  const fogTex = (() => {
+    const c = document.createElement('canvas'); c.width = c.height = 256;
+    const g = c.getContext('2d')!;
+    for (let i = 0; i < 26; i++) {
+      const r = 24 + Math.random() * 30, x = 128 + (Math.random() - 0.5) * (200 - 2 * r), y = 128 + (Math.random() - 0.5) * (120 - r);
+      const grd = g.createRadialGradient(x, y, 0, x, y, r);
+      grd.addColorStop(0, 'rgba(255,255,255,0.22)'); grd.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grd; g.fillRect(0, 0, 256, 256);
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const banks: { s: THREE.Sprite; v: number; base: THREE.Vector3; o: number }[] = [];
+  for (let i = 0; i < (opts.mobile ? 5 : 9); i++) {
+    const warm = i % 3 === 0;
+    const mat = new THREE.SpriteMaterial({ map: fogTex, color: warm ? '#EDE6DA' : '#F2F4F3', transparent: true, depthWrite: false, opacity: 0.35 + Math.random() * 0.25, fog: false });
+    const sp = new THREE.Sprite(mat);
+    const base = new THREE.Vector3((Math.random() - 0.5) * 26, -4 + Math.random() * 7, -6 + Math.random() * 12);
+    sp.position.copy(base);
+    sp.scale.set(14 + Math.random() * 10, 6 + Math.random() * 4, 1);
+    scene.add(sp);
+    banks.push({ s: sp, v: (Math.random() < 0.5 ? -1 : 1) * (0.15 + Math.random() * 0.25), base, o: mat.opacity });
+  }
+
+  // ---------- post: bloom for lit windows, tilt-shift + grain like a night photo of a model ----------
+  const composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.6, 0.55, 0.9);
+  composer.addPass(bloom);
+  const tilt = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uFocus: { value: 0.5 }, uBand: { value: 0.22 }, uAmount: { value: opts.mobile ? 0 : 2.2 }, uRes: { value: new THREE.Vector2(1, 1) } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tDiffuse; uniform float uFocus; uniform float uBand; uniform float uAmount; uniform vec2 uRes; varying vec2 vUv;',
+      'void main(){',
+      '  float d = max(0.0, abs(vUv.y - uFocus) - uBand);',
+      '  float r = smoothstep(0.0, 0.35, d) * uAmount;',
+      '  vec4 c = vec4(0.0); float w = 0.0;',
+      '  for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) {',
+      '    vec2 o = vec2(float(i), float(j)) * r / uRes;',
+      '    float k = 1.0 - length(vec2(i, j)) / 4.5;',
+      '    c += texture2D(tDiffuse, vUv + o * 1.6) * k; w += k;',
+      '  }',
+      '  gl_FragColor = c / w;',
+      '}',
+    ].join('\n'),
+  });
+  composer.addPass(tilt);
+  composer.addPass(new OutputPass());
+  const grain = new ShaderPass({
+    uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: [
+      'uniform sampler2D tDiffuse; uniform float uTime; varying vec2 vUv;',
+      'float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }',
+      'void main(){',
+      '  vec3 c = texture2D(tDiffuse, vUv).rgb;',
+      '  float n = h(gl_FragCoord.xy + fract(uTime) * 91.0) - 0.5;',
+      '  float lum = dot(c, vec3(0.299, 0.587, 0.114));',
+      '  c += n * mix(0.05, 0.03, lum);', // sensor noise shows most in the shadows
+      '  vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.35;', // lens falloff
+      '  gl_FragColor = vec4(c, 1.0);',
+      '}',
+    ].join('\n'),
+  });
+  composer.addPass(grain);
 
   const planet = new THREE.Group();
   scene.add(planet);
@@ -80,25 +165,6 @@ export function createWorld(opts: Opts): WorldHandle {
   draco.setDecoderPath('/draco/');
   const loader = new GLTFLoader();
   loader.setDRACOLoader(draco);
-
-  // ---------- atmosphere glow ----------
-  const atmoMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.BackSide,
-    uniforms: { uColor: { value: new THREE.Color('#6FA8FF') }, uColor2: { value: new THREE.Color('#9A7BFF') }, uStrength: { value: 1.5 } },
-    vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vP = mv.xyz; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 vN; varying vec3 vP; uniform vec3 uColor; uniform vec3 uColor2; uniform float uStrength; void main(){ vec3 v = normalize(-vP); float f = pow(clamp(dot(v, -vN), 0.0, 1.0), 2.6); float sun = clamp(vN.x * -0.5 + 0.6, 0.0, 1.0); vec3 c = mix(uColor2, uColor, sun); gl_FragColor = vec4(c * f * uStrength * 1.6, f); }',
-  });
-  const atmo = new THREE.Mesh(new THREE.SphereGeometry(3.32, 64, 40), atmoMat);
-  planet.add(atmo);
-  // outer halo
-  const haloMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    uniforms: { uColor: { value: new THREE.Color('#5C7CFF') } },
-    vertexShader: 'varying vec3 vN; varying vec3 vP; void main(){ vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vP = mv.xyz; gl_Position = projectionMatrix * mv; }',
-    fragmentShader: 'varying vec3 vN; varying vec3 vP; uniform vec3 uColor; void main(){ vec3 v = normalize(-vP); float f = pow(1.0 - abs(dot(v, vN)), 3.0); gl_FragColor = vec4(uColor * f * 0.55, f); }',
-  });
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(3.75, 48, 32), haloMat);
-  planet.add(halo);
 
   loader.load('/models/pocket-planet.glb', (gltf) => {
     if (disposed) return;
@@ -219,13 +285,13 @@ export function createWorld(opts: Opts): WorldHandle {
       '  float border = smoothstep(0.02, 0.0, abs(d)) ;',
       '  vec3 tex = texture2D(uMap, vUv).rgb;',
       '  float lum = dot(tex, vec3(0.299, 0.587, 0.114));',
-      '  vec3 tint = mix(vec3(0.42, 0.92, 1.0), vec3(1.0, 0.80, 0.46), smoothstep(0.0, 1.0, vUv.y) * 0.55);',
+      '  vec3 tint = mix(vec3(1.0, 0.62, 0.30), vec3(1.0, 0.92, 0.80), smoothstep(0.0, 1.0, vUv.y));',
       '  float scan = 0.78 + 0.22 * sin(vUv.y * 520.0 - uTime * 7.0);',
       '  float sweep = smoothstep(0.08, 0.0, abs(fract(vUv.y - uTime * 0.18) - 0.5) - 0.42) * 0.0;',
       '  float flick = 0.94 + 0.06 * sin(uTime * 23.0) * sin(uTime * 7.3);',
-      '  vec3 col = (tex * 1.35 + tint * (0.10 + lum * 0.25)) * scan * flick;',
-      '  col += tint * border * 1.4;',
-      '  float a = inside * (0.86 + lum * 0.14) + border * 0.95;',
+      '  vec3 col = (tex * 1.05 + tint * (0.04 + lum * 0.08)) * scan * flick;',
+      '  col += tint * border * 0.9;',
+      '  float a = inside + border;',
       '  gl_FragColor = vec4(col, a * uOpacity);',
       '}',
     ].join('\n'),
@@ -233,8 +299,8 @@ export function createWorld(opts: Opts): WorldHandle {
   const holoPlane = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), holoMat);
   holo.add(holoPlane);
   const coneMat = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-    uniforms: { uOpacity: { value: 0 }, uColor: { value: new THREE.Color('#8FD8FF') } },
+    transparent: true, depthWrite: false, blending: THREE.NormalBlending, side: THREE.DoubleSide,
+    uniforms: { uOpacity: { value: 0 }, uColor: { value: new THREE.Color('#FFB066') } },
     vertexShader: 'varying vec2 vUv; varying vec3 vN; varying vec3 vP; void main(){ vUv = uv; vN = normalize(normalMatrix * normal); vec4 mv = modelViewMatrix * vec4(position,1.0); vP = mv.xyz; gl_Position = projectionMatrix * mv; }',
     fragmentShader: 'uniform float uOpacity; uniform vec3 uColor; varying vec2 vUv; varying vec3 vN; varying vec3 vP; void main(){ float v = normalize(-vP).z; float edge = pow(abs(v), 1.6); float a = (1.0 - vUv.y) * 0.55 * (0.35 + 0.65 * (1.0 - edge)); gl_FragColor = vec4(uColor * a * 1.2, a * uOpacity); }',
   });
@@ -284,35 +350,6 @@ export function createWorld(opts: Opts): WorldHandle {
   let orbitLine: THREE.Line | null = null;
   const MOON_ORDER = ['scriptbox', 'ikior', 'trainee', 'engineer', 'award'];
 
-  // ---------- skills ----------
-  const skills = new THREE.Group();
-  scene.add(skills);
-  skills.visible = false;
-  type Floater = { m: THREE.Object3D; home: THREE.Vector3; vel: THREE.Vector3; phase: number; r: number };
-  const floaters: Floater[] = [];
-
-  // ---------- contact beacon tower ----------
-  const beacon = new THREE.Group();
-  scene.add(beacon);
-  beacon.visible = false;
-  if (opts.mobile) beacon.scale.setScalar(0.72);
-  let beaconLamp: THREE.MeshStandardMaterial | null = null;
-  let beaconBeam: THREE.Mesh | null = null;
-  let beaconLight: THREE.PointLight | null = null;
-  let beaconHalo: THREE.Sprite | null = null;
-
-  function glowSprite(color: string, size: number) {
-    const c = document.createElement('canvas'); c.width = c.height = 128;
-    const ctx = c.getContext('2d')!;
-    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.25, color); g.addColorStop(1, 'rgba(0,0,0,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
-    const t = new THREE.CanvasTexture(c);
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
-    s.scale.setScalar(size);
-    return s;
-  }
-
   let extrasRequested = false;
   function loadExtras() {
     if (extrasRequested) return;
@@ -351,119 +388,11 @@ export function createWorld(opts: Opts): WorldHandle {
         pts.push(first, ...cs, last);
         orbitCurve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
         const geo = new THREE.BufferGeometry().setFromPoints(orbitCurve.getPoints(160));
-        orbitLine = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: '#F2C879', dashSize: 0.18, gapSize: 0.14, transparent: true, opacity: 0.55 }));
+        orbitLine = new THREE.Line(geo, new THREE.LineDashedMaterial({ color: '#B4561A', dashSize: 0.18, gapSize: 0.14, transparent: true, opacity: 0.55 }));
         orbitLine.computeLineDistances();
         exp.add(orbitLine);
       }
     });
-    buildSkills();
-    buildBeacon();
-  }
-
-  function buildSkills() {
-    const palette = ['#F2C06A', '#7FB4FF', '#B79CFF', '#FF9E7A', '#7FE0C8', '#F4E7C8'];
-    const geos: THREE.BufferGeometry[] = [
-      new THREE.IcosahedronGeometry(0.55, 0),
-      new THREE.TorusKnotGeometry(0.36, 0.13, 96, 16),
-      new THREE.BoxGeometry(0.8, 0.8, 0.8, 1, 1, 1),
-      new THREE.OctahedronGeometry(0.6, 0),
-      new THREE.TorusGeometry(0.45, 0.16, 20, 48),
-      new THREE.DodecahedronGeometry(0.55, 0),
-      new THREE.CapsuleGeometry(0.3, 0.5, 6, 16),
-      new THREE.ConeGeometry(0.5, 0.9, 5),
-      new THREE.SphereGeometry(0.5, 32, 24),
-    ];
-    const count = opts.mobile ? 7 : 9;
-    for (let i = 0; i < count; i++) {
-      const col = new THREE.Color(palette[i % palette.length]);
-      const metal = i % 3 === 0;
-      const mat = new THREE.MeshStandardMaterial({ color: col, roughness: metal ? 0.25 : 0.45, metalness: metal ? 0.85 : 0.15, flatShading: i % 2 === 0 });
-      const m = new THREE.Mesh(geos[i % geos.length], mat);
-      const ang = (i / count) * Math.PI * 2;
-      const rad = opts.mobile ? 2.2 : 4.2;
-      const home = new THREE.Vector3(Math.cos(ang) * rad + (opts.mobile ? 0 : 1.8), Math.sin(ang) * rad * 0.55 + (opts.mobile ? -1.2 : 0), Math.sin(ang * 2) * 1.2);
-      m.position.copy(home);
-      m.rotation.set(Math.random() * 3, Math.random() * 3, 0);
-      skills.add(m);
-      floaters.push({ m, home, vel: new THREE.Vector3(), phase: Math.random() * 6.28, r: 0.7 });
-    }
-  }
-
-  function buildBeacon() {
-    const stone = new THREE.MeshStandardMaterial({ color: '#D9D2C3', roughness: 0.7 });
-    const stone2 = new THREE.MeshStandardMaterial({ color: '#B9B2C8', roughness: 0.75 });
-    const red = new THREE.MeshStandardMaterial({ color: '#C8503C', roughness: 0.55 });
-    const gold = new THREE.MeshStandardMaterial({ color: '#E9B85C', roughness: 0.3, metalness: 0.8 });
-    const dark = new THREE.MeshStandardMaterial({ color: '#1C1E36', roughness: 0.6 });
-    // rocky islet
-    const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(2.2, 2), new THREE.MeshStandardMaterial({ color: '#3B3F66', roughness: 0.9, flatShading: true }));
-    rock.scale.set(1.3, 0.55, 1.1);
-    rock.position.y = -1.1;
-    beacon.add(rock);
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.25, 0.5, 24), stone2);
-    base.position.y = -0.05;
-    beacon.add(base);
-    const stripes = 5;
-    for (let i = 0; i < stripes; i++) {
-      const y0 = 0.2 + i * 0.85;
-      const r0 = 0.78 - i * 0.07, r1 = 0.78 - (i + 1) * 0.07;
-      const seg = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, 0.85, 28), i % 2 ? red : stone);
-      seg.position.y = y0 + 0.425;
-      beacon.add(seg);
-    }
-    const top = 0.2 + stripes * 0.85;
-    const gallery = new THREE.Mesh(new THREE.CylinderGeometry(0.78, 0.7, 0.14, 28), gold);
-    gallery.position.y = top + 0.07;
-    beacon.add(gallery);
-    const rail = new THREE.Mesh(new THREE.TorusGeometry(0.74, 0.025, 8, 40), gold);
-    rail.rotation.x = Math.PI / 2; rail.position.y = top + 0.38;
-    beacon.add(rail);
-    beaconLamp = new THREE.MeshStandardMaterial({ color: '#FFF1C2', emissive: '#FFD27A', emissiveIntensity: 0.05, roughness: 0.2 });
-    const lamp = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.7, 20), beaconLamp);
-    lamp.position.y = top + 0.5;
-    beacon.add(lamp);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 6), dark);
-      post.position.set(Math.cos(a) * 0.44, top + 0.5, Math.sin(a) * 0.44);
-      beacon.add(post);
-    }
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(0.62, 0.55, 20), red);
-    roof.position.y = top + 1.12;
-    beacon.add(roof);
-    const tip = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), gold);
-    tip.position.y = top + 1.45;
-    beacon.add(tip);
-    // door
-    const door = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.5, 0.1), dark);
-    door.position.set(0, 0.45, 0.76);
-    beacon.add(door);
-    beaconLight = new THREE.PointLight('#FFD68A', 0, 14, 1.6);
-    beaconLight.position.y = top + 0.5;
-    beacon.add(beaconLight);
-    beaconHalo = glowSprite('rgba(255,205,120,0.8)', 4);
-    beaconHalo.position.y = top + 0.5;
-    beacon.add(beaconHalo);
-    // beams: two opposing cones rotating
-    const beamMat = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
-      uniforms: { uOpacity: { value: 0 } },
-      vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-      fragmentShader: 'uniform float uOpacity; varying vec2 vUv; void main(){ float a = pow(1.0 - vUv.y, 1.5) * 0.35; gl_FragColor = vec4(1.0, 0.86, 0.55, a * uOpacity); }',
-    });
-    const beams = new THREE.Group();
-    for (const s of [0, Math.PI]) {
-      const b = new THREE.Mesh(new THREE.ConeGeometry(1.3, 9, 24, 1, true), beamMat);
-      b.rotation.z = Math.PI / 2;
-      b.position.x = 4.5 * (s === 0 ? 1 : -1);
-      if (s !== 0) b.rotation.z = -Math.PI / 2;
-      beams.add(b);
-    }
-    beams.position.y = top + 0.5;
-    beacon.add(beams);
-    beaconBeam = beams as unknown as THREE.Mesh;
-    beacon.userData.beamMat = beamMat;
-    beacon.userData.lampY = top + 0.5;
   }
 
   // ---------- lights driven by coins ----------
@@ -472,7 +401,7 @@ export function createWorld(opts: Opts): WorldHandle {
   function applyLights() {
     const t = lit;
     for (const r of mats) {
-      if (r.glow) r.m.emissiveIntensity = 0.35 + t * (r.name === 'glass' || r.name === 'truckglass' ? 1.9 : 1.3);
+      if (r.glow) r.m.emissiveIntensity = 0.12 + t * (r.name === 'glass' || r.name === 'truckglass' ? 3.2 : 2.2);
     }
   }
 
@@ -504,46 +433,14 @@ export function createWorld(opts: Opts): WorldHandle {
     return o ? o.name.replace(/^(lm_|coin_)/, '') : null;
   }
 
-  // skills nudging
-  let nudge: Floater | null = null;
-  const nudgePlane = new THREE.Plane();
-  const nudgePrev = new THREE.Vector3();
-  function hitFloater(e: PointerEvent) {
-    if (!skills.visible) return null;
-    ray.setFromCamera(ndc(e), camera);
-    const hits = ray.intersectObjects(floaters.map((f) => f.m), false);
-    if (!hits.length) return null;
-    return floaters.find((f) => f.m === hits[0].object) ?? null;
-  }
-
   const onDown = (e: PointerEvent) => {
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size > 1) return;
-    const f = hitFloater(e);
-    if (f) {
-      nudge = f;
-      nudgePlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).negate(), f.m.getWorldPosition(new THREE.Vector3()));
-      ray.setFromCamera(ndc(e), camera);
-      ray.ray.intersectPlane(nudgePlane, nudgePrev);
-      canvas.setPointerCapture?.(e.pointerId);
-      return;
-    }
     dragging = true; moved = 0; lastX = e.clientX; lastY = e.clientY; downT = performance.now();
     velX = 0; velY = 0;
     canvas.setPointerCapture?.(e.pointerId);
   };
   const onMove = (e: PointerEvent) => {
-    if (nudge) {
-      ray.setFromCamera(ndc(e), camera);
-      const p = new THREE.Vector3();
-      if (ray.ray.intersectPlane(nudgePlane, p)) {
-        const d = p.clone().sub(nudgePrev);
-        nudge.m.position.add(d);
-        nudge.vel.copy(d.multiplyScalar(0.6));
-        nudgePrev.copy(p);
-      }
-      return;
-    }
     if (!dragging) {
       if (e.pointerType === 'mouse') {
         const h = hitLandmark(e);
@@ -563,7 +460,6 @@ export function createWorld(opts: Opts): WorldHandle {
   };
   const onUp = (e: PointerEvent) => {
     pointers.delete(e.pointerId);
-    if (nudge) { nudge = null; return; }
     if (!dragging) return;
     dragging = false;
     if (moved < 8 && performance.now() - downT < 600) {
@@ -578,7 +474,7 @@ export function createWorld(opts: Opts): WorldHandle {
   }
   // the canvas sits behind the page (stage z-index -1), so listen on window and
   // ignore presses that land on interactive UI
-  const interactive = 'a,button,input,textarea,select,.panel,.topbar,.footer,.case,.moon-card,.skill-list,.about-text,.contact-inner';
+  const interactive = 'a,button,input,textarea,select,.topbar,.footer,.case,.ui';
   const onDownW = (e: PointerEvent) => {
     const t = e.target as HTMLElement | null;
     if (t && t !== canvas && t.closest(interactive)) return;
@@ -596,6 +492,9 @@ export function createWorld(opts: Opts): WorldHandle {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    composer.setPixelRatio(renderer.getPixelRatio());
+    composer.setSize(w, h);
+    tilt.uniforms.uRes.value.set(w, h);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   }
@@ -610,8 +509,8 @@ export function createWorld(opts: Opts): WorldHandle {
   let camFov = 25.4;
 
   function heroRig(): Rig {
-    if (mobile()) return { pos: new THREE.Vector3(0, 0.9, 27.0), look: new THREE.Vector3(0, 7.2, 0), fov: 46 };
-    return { pos: new THREE.Vector3(0, 1.2, 31.0), look: new THREE.Vector3(-3.5, -0.1, 0), fov: 25.4 };
+    if (mobile()) return { pos: new THREE.Vector3(0, 0.9, 30.0), look: new THREE.Vector3(0, -5.6, 0), fov: 46 };
+    return { pos: new THREE.Vector3(0, 1.2, 31.0), look: new THREE.Vector3(-6.4, 0.4, 0), fov: 25.4 };
   }
 
   // project rig: camera close to landmark, landmark on the left (desktop) or top (mobile)
@@ -628,7 +527,7 @@ export function createWorld(opts: Opts): WorldHandle {
     const n = a.n.clone().applyQuaternion(q);
     const fov = m ? 42 : 30;
     // frame the whole landmark patch with space around it: never a giant crop
-    const want = a.size * (m ? 2.3 : 2.35);
+    const want = a.size * (m ? 2.3 : 2.9);
     const dist = want / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
     const pos = new THREE.Vector3(c.x, c.y + dist * 0.12, c.z + dist);
     const look = c.clone().add(n.clone().multiplyScalar(0.3));
@@ -636,8 +535,8 @@ export function createWorld(opts: Opts): WorldHandle {
     const right = new THREE.Vector3().crossVectors(fwd, new THREE.Vector3(0, 1, 0)).normalize();
     const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
     const viewH = 2 * pos.distanceTo(look) * Math.tan(THREE.MathUtils.degToRad(fov / 2));
-    if (m) look.add(up.clone().multiplyScalar(-viewH * 0.06));
-    else look.add(right.clone().multiplyScalar(viewH * camera.aspect * 0.2));
+    if (m) look.add(up.clone().multiplyScalar(-viewH * 0.2));
+    else look.add(right.clone().multiplyScalar(viewH * camera.aspect * 0.3));
     return { pos, look, fov };
   }
 
@@ -649,23 +548,18 @@ export function createWorld(opts: Opts): WorldHandle {
     if (m) return { pos: new THREE.Vector3(x * 0.6, 1.0, 21), look: new THREE.Vector3(x * 0.6, 0.2, 0), fov: 46 };
     return { pos: new THREE.Vector3(x * 0.35, 1.0, 20), look: new THREE.Vector3(x * 0.35, -1.3, 0), fov: 42 };
   }
-  function skillsRig(): Rig {
-    const m = mobile();
-    return { pos: new THREE.Vector3(0, 0, m ? 12 : 13), look: new THREE.Vector3(0, m ? -0.1 : 0, 0), fov: m ? 50 : 38 };
-  }
   function aboutRig(): Rig {
     if (mobile()) return { pos: new THREE.Vector3(0, 0.9, 31), look: new THREE.Vector3(0, -2.4, 0), fov: 46 };
     return { pos: new THREE.Vector3(0, 1.2, 33), look: new THREE.Vector3(-4.2, -0.1, 0), fov: 25.4 };
   }
   function contactRig(): Rig {
-    const m = mobile();
-    if (m) return { pos: new THREE.Vector3(0.8, 2.4, 24), look: new THREE.Vector3(0, -3.4, 0), fov: 46 };
-    return { pos: new THREE.Vector3(1.5, 2.2, 17.5), look: new THREE.Vector3(-2.2, 1.5, 0), fov: 34 };
+    if (mobile()) return { pos: new THREE.Vector3(0, 0.9, 30), look: new THREE.Vector3(0, -4.2, 0), fov: 46 };
+    return { pos: new THREE.Vector3(0, -1.5, 24), look: new THREE.Vector3(-3.2, 0.6, 0), fov: 30 };
   }
   function rigFor(k: string, local: number): Rig {
     if (IDS.includes(k)) return projectRig(k);
     if (k === 'experience') return expRig(local);
-    if (k === 'skills') return skillsRig();
+    if (k === 'skills') return aboutRig();
     if (k === 'about') return aboutRig();
     if (k === 'contact') return contactRig();
     return heroRig();
@@ -764,23 +658,21 @@ export function createWorld(opts: Opts): WorldHandle {
     camera.lookAt(camLook);
     if (Math.abs(camera.fov - camFov) > 0.01) { camera.fov = camFov; camera.updateProjectionMatrix(); }
 
-    // visibility of groups
+    // visibility of groups: only the experience moons replace the planet
     const showExp = key0 === 'experience' || view.next === 'experience';
-    const showSkills = key0 === 'skills' || view.next === 'skills';
-    const showBeacon = key0 === 'contact' || view.next === 'contact';
-    const planetShown = !(key0 === 'experience' || key0 === 'skills' || key0 === 'contact');
-    if ((showExp || showSkills || showBeacon) ) loadExtras();
+    if (showExp) loadExtras();
     exp.visible = showExp;
-    skills.visible = showSkills;
-    beacon.visible = showBeacon;
-    planet.visible = planetShown;
-    // fade planet by scaling? keep simple: hide when fully in other scene
-    if (key0 === 'experience' && view.blend < 0.5 && view.next === 'experience') planet.visible = true;
-    if ((key0 === 'skills' && view.next !== 'skills') || (key0 === 'contact' && view.next !== 'contact')) planet.visible = false;
-    if (key0 === 'experience' && (view.next === 'experience' || view.blend > 0.6)) planet.visible = false;
+    planet.visible = !(key0 === 'experience' && (view.next === 'experience' || view.blend > 0.6));
+    if (view.next === 'experience' && key0 !== 'experience' && view.blend > 0.85) planet.visible = false;
 
     // place groups in front of camera rigs: groups live at origin; camera rigs look at origin. OK.
 
+    // fog banks drift sideways and wrap
+    for (const b of banks) {
+      if (!opts.reduced) { b.s.position.x += b.v * dt; if (b.s.position.x > 16) b.s.position.x = -16; if (b.s.position.x < -16) b.s.position.x = 16; }
+      // a sheet near the lens would white out the frame: thin it as the camera gets close
+      (b.s.material as THREE.SpriteMaterial).opacity = b.o * smooth((b.s.position.distanceTo(camera.position) - 8) / 10);
+    }
     // clouds drift
     if (clouds && !opts.reduced) clouds.rotation.y += dt * 0.05;
 
@@ -906,36 +798,6 @@ export function createWorld(opts: Opts): WorldHandle {
       if (!opts.reduced) exp.rotation.y = Math.sin(time * 0.1) * 0.04;
     }
 
-    // skills floaters
-    if (skills.visible) {
-      for (const f of floaters) {
-        if (f !== nudge) {
-          const toHome = f.home.clone().sub(f.m.position).multiplyScalar(0.8);
-          f.vel.add(toHome.multiplyScalar(dt));
-          f.vel.multiplyScalar(Math.pow(0.25, dt));
-          f.m.position.add(f.vel.clone().multiplyScalar(dt * 3));
-        }
-        if (!opts.reduced) {
-          f.m.rotation.x += dt * 0.25;
-          f.m.rotation.y += dt * 0.35;
-          f.m.position.y += Math.sin(time * 0.9 + f.phase) * dt * 0.12;
-        }
-      }
-    }
-
-    // beacon
-    if (beacon.visible) {
-      const on = view.key === 'contact' ? smooth((view.local - 0.05) / 0.5) : 0.2;
-      const pulse = 0.85 + 0.15 * Math.sin(time * 2.2);
-      if (beaconLamp) beaconLamp.emissiveIntensity = 0.05 + on * 3.2 * pulse;
-      if (beaconLight) beaconLight.intensity = on * 30;
-      if (beaconHalo) { beaconHalo.material.opacity = on * 0.9; beaconHalo.scale.setScalar(2 + on * 3.5 * pulse); }
-      const bm = beacon.userData.beamMat as THREE.ShaderMaterial | undefined;
-      if (bm) bm.uniforms.uOpacity.value = on;
-      if (beaconBeam && !opts.reduced) beaconBeam.rotation.y += dt * 0.6;
-      if (!opts.reduced) beacon.rotation.y = Math.sin(time * 0.15) * 0.25 - 0.3;
-    }
-
     // glitch on prompt injection
     if (!opts.reduced) {
       const g = Math.sin(now / 90) * Math.sin(now / 37);
@@ -943,8 +805,15 @@ export function createWorld(opts: Opts): WorldHandle {
     }
 
     labels();
-    (window as unknown as { __dbg?: unknown }).__dbg = { holoOpacity, activeId, focusBlend, holoVisible: holo.visible, planePos: holoPlane.position.toArray(), scale: holoPlane.scale.toArray(), map: !!holoMat.uniforms.uMap.value, pq2: holoPlane.quaternion.toArray(), n: anchors[activeId ?? '']?.n.toArray(), parentQ: planet.quaternion.toArray(), key0, next: view.next, blend: view.blend, pq: planet.quaternion.toArray(), cam: camera.position.toArray() };
-    renderer.render(scene, camera);
+    // fog: front of the planet is clear, its far side sinks into the haze
+    const dc = camera.position.length();
+    const fg = scene.fog as THREE.Fog;
+    fg.near = Math.max(0.1, dc - 2.5); fg.far = dc + 9;
+    // tilt-shift focus follows the subject on screen
+    const fp = (activeId && anchors[activeId] && focusBlend > 0.5 ? planet.localToWorld(anchors[activeId].c.clone()) : (exp.visible ? camLook.clone() : planet.getWorldPosition(new THREE.Vector3()))).project(camera);
+    tilt.uniforms.uFocus.value = lerp(tilt.uniforms.uFocus.value, clamp(fp.y * 0.5 + 0.5, 0.15, 0.85), Math.min(1, dt * 4));
+    grain.uniforms.uTime.value = time;
+    composer.render();
   }
   requestAnimationFrame(frame);
 
@@ -962,6 +831,7 @@ export function createWorld(opts: Opts): WorldHandle {
       window.removeEventListener('pointerup', onUp);
       window.removeEventListener('pointercancel', onUp);
       for (const id in videos) { videos[id].v.pause(); videos[id].v.removeAttribute('src'); videos[id].t.dispose(); }
+      composer.dispose();
       renderer.dispose();
       draco.dispose();
     },
